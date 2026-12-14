@@ -56,13 +56,15 @@
     .btn-primary:hover, .btn-primary:focus { background: var(--accent-hover); color: #ffffff; }
 
     .complaint-textarea { width: 100%; min-height: 68px; padding: 0.65rem 0.8rem; font-family: inherit; font-size: 0.94rem; color: var(--text); background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
-    .complaint-textarea:focus { outline: 2px solid var(--accent); background: #ffffff; } 
+    .complaint-textarea:focus { outline: 2px solid var(--accent); background: #ffffff; }
     .checkin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem 1.25rem; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px dashed var(--border); }
+    .checkin-subpanel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem 1.25rem; padding: 0.85rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
     .checkin-label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 0.4rem; }
     .chip-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .chip-btn { border: 1px solid var(--border); background: #f8fafc; color: var(--text); border-radius: 999px; padding: 0.28rem 0.68rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
     .chip-btn:hover { background: #e2e8f0; }
     .chip-btn.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .chip-btn.active-subtle { background: #e2e8f0; border-color: #94a3b8; color: var(--text); }
     .pain-btn { min-width: 2rem; text-align: center; padding: 0.25rem 0.45rem; }
     .pain-btn.active-high { background: #dc2626; border-color: #dc2626; color: #ffffff; }
     .pain-btn.active-mid { background: #d97706; border-color: #d97706; color: #ffffff; }
@@ -70,6 +72,9 @@
     .quick-add-form { display: flex; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
     .quick-add-input { flex: 1; min-width: 0; padding: 0.42rem 0.65rem; font-family: inherit; font-size: 0.88rem; color: var(--text); background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; }
     .quick-add-input:focus { outline: 2px solid var(--accent); background: #ffffff; }
+
+    .share-options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.5rem 0.85rem; margin: 0.75rem 0 0.25rem 0; padding: 0.75rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
+    .share-check-label { display: flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; font-weight: 600; color: var(--text); cursor: pointer; }
 
     .verify-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.35rem; }
     .verify-btn { border: 1px solid var(--border); background: #f8fafc; color: var(--muted); border-radius: 999px; padding: 0.22rem 0.68rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
@@ -148,7 +153,7 @@
     @media print {
       body { background: #ffffff; padding: 0; font-size: 0.9rem; }
       header, .card, .triage-banner { box-shadow: none; break-inside: avoid; }
-      .header-actions, .verify-bar, .quick-add-form, .no-print, #confirm-allergies-btn, #confirm-no-meds-btn, #confirm-no-conditions-btn, #meds-verify-hint, #create-shl-btn, #copy-shl-btn, details.bundle-preview { display: none !important; }
+      .header-actions, .verify-bar, .quick-add-form, .no-print, .share-options-grid, #confirm-allergies-btn, #confirm-no-meds-btn, #confirm-all-meds-btn, #confirm-no-conditions-btn, #create-shl-btn, #copy-shl-btn, details.bundle-preview { display: none !important; }
       .complaint-textarea { border: none; background: #ffffff; padding: 0; min-height: auto; resize: none; }
     }
   </style>
@@ -196,6 +201,7 @@
           <div><dt>Gender</dt><dd id="patient-gender">—</dd></div>
           <div><dt>Birth date</dt><dd id="patient-dob">—</dd></div>
           <div><dt id="age-label">Age</dt><dd id="patient-age">—</dd></div>
+          <div><dt>Preferred language</dt><dd id="patient-language">—</dd></div>
           <div id="deceased-date-block" hidden><dt>Date of death</dt><dd id="patient-deceased-date">—</dd></div>
         </dl>
         <details id="identity-drawer" class="section-drawer">
@@ -214,7 +220,7 @@
         </details>
       </section>
 
-     <section id="complaint-card" class="card span-full" aria-labelledby="complaint-heading">
+      <section id="complaint-card" class="card span-full" aria-labelledby="complaint-heading">
         <div class="section-header-row">
           <h2 id="complaint-heading">Waiting Room Check-In: Why I'm Here Today</h2>
           <span class="section-window-tag">Optional — included in printout &amp; QR</span>
@@ -227,202 +233,275 @@
             <div class="chip-group" role="group" aria-label="Symptom onset">
               <button type="button" class="chip-btn onset-chip" data-value="Today">Today</button>
               <button type="button" class="chip-btn onset-chip" data-value="1–3 days ago">1–3 days</button>
-              <button type="button" class="chip-btn onset-chip" data-value="4–7 days ago">4–7 days</button>
+  <button type="button" class="chip-btn onset-chip" data-value="4–7 days ago">4–7 days</button>
               <button type="button" class="chip-btn onset-chip" data-value="> 1 week ago">&gt; 1 week</button>
             </div>
           </div>
 
           <div>
             <span class="checkin-label">Last ate or drank? (NPO status)</span>
-            <div class="chip-group" role="group" aria-label="Last ate or drank">
-              <button type="button" class="chip-btn npo-chip" data-value="< 2 hrs ago">&lt; 2 hrs ago</button>
-              <button type="button" class="chip-btn npo-chip" data-value="2–6 hrs ago">2–6 hrs ago</button>
-              <button type="button" class="chip-btn npo-chip" data-value="6+ hrs ago">6+ hrs ago</button>
-            </div>
-          </div>
-
-          <div>
-            <span class="checkin-label">Current Pain Level (0 = None, 10 = Worst)</span>
-            <div class="chip-group" role="group" aria-label="Pain level 0 to 10">
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="0">0</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="1">1</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="2">2</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="3">3</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="4">4</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="5">5</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="6">6</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="7">7</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="8">8</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="9">9</button>
-              <button type="button" class="chip-btn pain-btn pain-chip" data-value="10">10</button>
-            </div>
-          </div>
-
-          <div>
-            <label for="pharmacy-input" class="checkin-label">Preferred Pharmacy</label>
-            <input type="text" id="pharmacy-input" class="quick-add-input" style="width: 100%;" placeholder="Name &amp; street/town (e.g., CVS on Main St)" />
-          </div>
-        </div>
-      </section>
-
-      <div class="dashboard-columns">
-        <div class="dashboard-col">
-          <section id="allergies-card" class="card" aria-labelledby="allergies-heading">
-            <div class="section-header-row">
-              <h2 id="allergies-heading">Allergies &amp; Reactions</h2>
-              <button type="button" id="confirm-allergies-btn" class="verify-btn" hidden>Confirm Allergies Accurate</button>
-            </div>
-            <div id="allergies-error" class="banner banner-error" role="alert" hidden></div>
-            <div id="allergies-status-box"></div>
-            <ul id="allergies-list" class="clinical-list" hidden></ul>
-            <form id="add-allergy-form" class="quick-add-form">
-              <input type="text" id="add-allergy-input" class="quick-add-input" placeholder="+ Add allergy not listed (e.g., Penicillin - hives)" aria-label="Add an allergy not listed" />
-              <button type="submit" class="btn btn-sm">Add</button>
-            </form>
-          </section>
-
-          <section id="conditions-card" class="card" aria-labelledby="conditions-heading">
-            <div class="section-header-row">
-              <h2 id="conditions-heading">Problems &amp; Active Conditions</h2>
-              <button type="button" id="confirm-no-conditions-btn" class="verify-btn" hidden>Confirm No Active Conditions</button>
-            </div>
-            <div id="conditions-status-box"></div>
-            <ul id="conditions-list" class="clinical-list" hidden></ul>
-          </section>
-
-          <section class="card" aria-labelledby="immunizations-heading">
-            <div class="section-header-row">
-              <h2 id="immunizations-heading">Immunizations</h2>
-              <span class="section-window-tag">Last 2 years</span>
-            </div>
-            <p id="immunizations-empty" class="item-meta">No immunizations recorded in the past 2 years.</p>
-            <ul id="immunizations-list" class="clinical-list" hidden></ul>
-            <details id="older-immunizations-drawer" class="section-drawer" hidden>
-              <summary id="older-immunizations-summary">View Older Immunizations (&gt; 2 years ago)</summary>
-              <div class="drawer-content"><ul id="older-immunizations-list" class="clinical-list"></ul></div>
-            </details>
-          </section>
-        </div>
-
-        <div class="dashboard-col">
-          <section id="meds-card" class="card" aria-labelledby="meds-heading">
-            <div class="section-header-row">
-              <h2 id="meds-heading">Active Medications</h2>
-              <button type="button" id="confirm-no-meds-btn" class="verify-btn" hidden>Confirm No Active Meds</button>
-              <span id="meds-verify-hint" class="section-window-tag" hidden>Tap to verify current meds</span>
-            </div>
-            <div id="meds-status-box"></div>
-            <ul id="meds-list" class="clinical-list" hidden></ul>
-            <form id="add-med-form" class="quick-add-form">
-              <input type="text" id="add-med-input" class="quick-add-input" placeholder="+ Add med, OTC, or supplement (e.g., Ibuprofen 400mg)" aria-label="Add a medication or OTC not listed" />
-              <button type="submit" class="btn btn-sm">Add</button>
-            </form>
-          </section>
-
-         <section id="family-history-card" class="card" aria-labelledby="family-history-heading">
-            <div class="section-header-row">
-              <h2 id="family-history-heading">Pertinent Family History</h2>
-              <span class="section-window-tag">First-degree &amp; relatives</span>
-            </div>
-            <div id="family-history-error" class="banner banner-error" role="alert" hidden></div>
-            <p id="family-history-empty" class="item-meta">No family medical history documented in this record.</p>
-            <ul id="family-history-list" class="clinical-list" hidden></ul>
-          </section>
+        <div class="chip-group" role="group" aria-label="Last ate or drank">
+          <button type="button" class="chip-btn npo-chip" data-value="< 2 hrs ago">&lt; 2 hrs ago</button>
+          <button type="button" class="chip-btn npo-chip" data-value="2–6 hrs ago">2–6 hrs ago</button>
+          <button type="button" class="chip-btn npo-chip" data-value="6+ hrs ago">6+ hrs ago</button>
         </div>
       </div>
 
-      <section id="encounters-card" class="card span-full" aria-labelledby="encounters-heading">
+      <div>
+        <span id="pain-scale-label" class="checkin-label">Current Pain Level (0 = None, 10 = Worst)</span>
+        <div class="chip-group" role="group" aria-label="Pain level 0 to 10">
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="0">0</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="1">1</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="2">2</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="3">3</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="4">4</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="5">5</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="6">6</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="7">7</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="8">8</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="9">9</button>
+          <button type="button" class="chip-btn pain-btn pain-chip" data-value="10">10</button>
+        </div>
+      </div>
+
+      <div id="pain-details-panel" class="checkin-subpanel" hidden>
+        <div>
+          <span class="checkin-label">Pain Quality (Select all that apply)</span>
+          <div class="chip-group" role="group" aria-label="Pain quality">
+            <button type="button" class="chip-btn pain-quality-chip" data-value="Sharp">Sharp</button>
+            <button type="button" class="chip-btn pain-quality-chip" data-value="Aching">Aching</button>
+            <button type="button" class="chip-btn pain-quality-chip" data-value="Throbbing">Throbbing</button>
+            <button type="button" class="chip-btn pain-quality-chip" data-value="Burning">Burning</button>
+            <button type="button" class="chip-btn pain-quality-chip" data-value="Pressure / Crushing">Pressure / Crushing</button>
+            <button type="button" class="chip-btn pain-quality-chip" data-value="Stabbing">Stabbing</button>
+          </div>
+        </div>
+        <div>
+          <label for="pain-location-input" class="checkin-label">Where is the pain located?</label>
+          <input type="text" id="pain-location-input" class="quick-add-input" style="width: 100%;" placeholder="e.g., Lower right abdomen, left ankle" />
+        </div>
+      </div>
+
+      <div id="pregnancy-checkin-block">
+        <span class="checkin-label">Could you be pregnant? (For imaging/med safety)</span>
+        <div class="chip-group" role="group" aria-label="Pregnancy possibility">
+          <button type="button" class="chip-btn preg-chip" data-value="Yes">Yes</button>
+          <button type="button" class="chip-btn preg-chip" data-value="Possible">Possible</button>
+          <button type="button" class="chip-btn preg-chip" data-value="No">No</button>
+          <button type="button" class="chip-btn preg-chip" data-value="Not applicable">N/A</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="pharmacy-input" class="checkin-label">Preferred Pharmacy</label>
+        <input type="text" id="pharmacy-input" class="quick-add-input" style="width: 100%;" placeholder="Name &amp; street/town (e.g., CVS on Main St)" />
+      </div>
+
+      <div>
+        <span class="checkin-label">Communication &amp; Visit Preferences</span>
+        <div class="chip-group">
+          <button type="button" id="interpreter-toggle-btn" class="chip-btn">Need a medical interpreter</button>
+          <button type="button" id="private-triage-btn" class="chip-btn no-print">Request to speak with nurse alone</button>
+        </div>
+      </div>
+
+      <div id="peds-checkin-panel" class="checkin-subpanel" hidden>
+        <div>
+          <span class="checkin-label">Pediatric Check-In: Accompanied By</span>
+          <div class="chip-group" role="group" aria-label="Accompanied by">
+            <button type="button" class="chip-btn peds-accomp-chip" data-value="Parent">Parent</button>
+            <button type="button" class="chip-btn peds-accomp-chip" data-value="Legal Guardian">Legal Guardian</button>
+            <button type="button" class="chip-btn peds-accomp-chip" data-value="Grandparent">Grandparent</button>
+            <button type="button" class="chip-btn peds-accomp-chip" data-value="Other Adult">Other</button>
+          </div>
+        </div>
+        <div>
+          <span class="checkin-label">Last Fever / Pain Med Given Before Arrival</span>
+          <div class="chip-group" role="group" aria-label="Last fever or pain medicine" style="margin-bottom: 0.45rem;">
+            <button type="button" class="chip-btn peds-med-chip" data-value="Acetaminophen (Tylenol)">Acetaminophen</button>
+            <button type="button" class="chip-btn peds-med-chip" data-value="Ibuprofen (Motrin/Advil)">Ibuprofen</button>
+            <button type="button" class="chip-btn peds-med-chip" data-value="None">None</button>
+          </div>
+          <input type="text" id="peds-med-time-input" class="quick-add-input" style="width: 100%;" placeholder="Time &amp; dose given (e.g., 5 mL at 2:00 PM)" hidden />
+        </div>
+        <div id="peds-hydration-block" hidden>
+          <span class="checkin-label">Wet Diapers / Hydration (Under Age 5)</span>
+          <div class="chip-group" role="group" aria-label="Wet diapers or hydration">
+            <button type="button" class="chip-btn peds-hydro-chip" data-value="Normal">Normal</button>
+            <button type="button" class="chip-btn peds-hydro-chip" data-value="Fewer than usual">Fewer than usual</button>
+            <button type="button" class="chip-btn peds-hydro-chip" data-value="None in 8+ hrs">None in 8+ hrs</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="dashboard-columns">
+    <div class="dashboard-col">
+      <section id="allergies-card" class="card" aria-labelledby="allergies-heading">
         <div class="section-header-row">
-          <h2 id="encounters-heading">Recent Visits &amp; Encounters</h2>
+          <h2 id="allergies-heading">Allergies &amp; Reactions</h2>
+          <button type="button" id="confirm-allergies-btn" class="verify-btn" hidden>Confirm Allergies Accurate</button>
+        </div>
+        <div id="allergies-error" class="banner banner-error" role="alert" hidden></div>
+        <div id="allergies-status-box"></div>
+        <ul id="allergies-list" class="clinical-list" hidden></ul>
+        <form id="add-allergy-form" class="quick-add-form">
+          <input type="text" id="add-allergy-input" class="quick-add-input" placeholder="+ Add allergy not listed (e.g., Penicillin - hives)" aria-label="Add an allergy not listed" />
+          <button type="submit" class="btn btn-sm">Add</button>
+        </form>
+      </section>
+
+      <section id="conditions-card" class="card" aria-labelledby="conditions-heading">
+        <div class="section-header-row">
+          <h2 id="conditions-heading">Problems &amp; Active Conditions</h2>
+          <button type="button" id="confirm-no-conditions-btn" class="verify-btn" hidden>Confirm No Active Conditions</button>
+        </div>
+        <div id="conditions-status-box"></div>
+        <ul id="conditions-list" class="clinical-list" hidden></ul>
+      </section>
+
+      <section class="card" aria-labelledby="immunizations-heading">
+        <div class="section-header-row">
+          <h2 id="immunizations-heading">Immunizations</h2>
           <span class="section-window-tag">Last 2 years</span>
         </div>
-        <div id="encounters-error" class="banner banner-error" role="alert" hidden></div>
-        <p id="encounters-empty" class="item-meta">No healthcare visits recorded in the past 2 years.</p>
-        <ul id="encounters-list" class="clinical-list" hidden></ul>
-        <details id="older-encounters-drawer" class="section-drawer" hidden>
-          <summary id="older-encounters-summary">View Older Visits (&gt; 2 years ago)</summary>
-          <div class="drawer-content"><ul id="older-encounters-list" class="clinical-list"></ul></div>
+        <p id="immunizations-empty" class="item-meta">No immunizations recorded in the past 2 years.</p>
+        <ul id="immunizations-list" class="clinical-list" hidden></ul>
+        <details id="older-immunizations-drawer" class="section-drawer" hidden>
+          <summary id="older-immunizations-summary">View Older Immunizations (&gt; 2 years ago)</summary>
+          <div class="drawer-content"><ul id="older-immunizations-list" class="clinical-list"></ul></div>
         </details>
       </section>
+    </div>
 
-         
-<section id="encounters-card" class="card span-full" aria-labelledby="encounters-heading">
-            <div class="section-header-row">
-              <h2 id="encounters-heading">Recent Visits &amp; Encounters</h2>
-              <span class="section-window-tag">Last 2 years</span>
-            </div>
-            <div id="encounters-error" class="banner banner-error" role="alert" hidden></div>
-            <p id="encounters-empty" class="item-meta">No healthcare visits recorded in the past 2 years.</p>
-            <ul id="encounters-list" class="clinical-list" hidden></ul>
-            <details id="older-encounters-drawer" class="section-drawer" hidden>
-              <summary id="older-encounters-summary">View Older Visits (&gt; 2 years ago)</summary>
-              <div class="drawer-content"><ul id="older-encounters-list" class="clinical-list"></ul></div>
-            </details>
-          </section>
-          
-      <section class="card span-full" aria-labelledby="vitals-heading">
-        <h2 id="vitals-heading">Vital Signs</h2>
-        <div id="obs-error" class="banner banner-error" role="alert" hidden></div>
-        <p id="vitals-empty" class="banner" hidden>No vital signs recorded in this sandbox record.</p>
-        <table class="results-table" aria-label="Most recent vital signs">
-          <thead><tr><th scope="col">Vital Sign</th><th scope="col">Result</th><th scope="col">Date</th></tr></thead>
-          <tbody>
-            <tr><td class="result-label">Blood pressure<span class="result-subnote">Pressure in arteries when the heart beats and rests</span></td><td class="result-value" id="val-bp">Not recorded</td><td class="result-date" id="date-bp">—</td></tr>
-            <tr><td class="result-label">Heart rate<span class="result-subnote">Number of heartbeats per minute (pulse)</span></td><td class="result-value" id="val-hr">Not recorded</td><td class="result-date" id="date-hr">—</td></tr>
-            <tr><td class="result-label">Respiratory rate<span class="result-subnote">Number of breaths per minute</span></td><td class="result-value" id="val-rr">Not recorded</td><td class="result-date" id="date-rr">—</td></tr>
-            <tr><td class="result-label">Body temperature<span class="result-subnote">Checks for fever or low body temperature</span></td><td class="result-value" id="val-temp">Not recorded</td><td class="result-date" id="date-temp">—</td></tr>
-            <tr><td class="result-label">Oxygen saturation (SpO₂)<span class="result-subnote">Percentage of oxygen carried in the blood</span></td><td class="result-value" id="val-spo2">Not recorded</td><td class="result-date" id="date-spo2">—</td></tr>
-            <tr><td class="result-label">Height</td><td class="result-value" id="val-height">Not recorded</td><td class="result-date" id="date-height">—</td></tr>
-            <tr><td class="result-label">Weight</td><td class="result-value" id="val-weight">Not recorded</td><td class="result-date" id="date-weight">—</td></tr>
-            <tr><td class="result-label">BMI<span class="result-subnote">Body Mass Index (weight relative to height)</span></td><td class="result-value" id="val-bmi">Not recorded</td><td class="result-date" id="date-bmi">—</td></tr>
-          </tbody>
-        </table>
+    <div class="dashboard-col">
+      <section id="meds-card" class="card" aria-labelledby="meds-heading">
+        <div class="section-header-row">
+          <h2 id="meds-heading">Active Medications</h2>
+          <button type="button" id="confirm-no-meds-btn" class="verify-btn" hidden>Confirm No Active Meds</button>
+          <button type="button" id="confirm-all-meds-btn" class="verify-btn" hidden>Confirm All Meds Accurate</button>
+        </div>
+        <div id="meds-status-box"></div>
+        <ul id="meds-list" class="clinical-list" hidden></ul>
+        <form id="add-med-form" class="quick-add-form">
+          <input type="text" id="add-med-input" class="quick-add-input" placeholder="+ Add med, OTC, or supplement (e.g., Ibuprofen 400mg)" aria-label="Add a medication or OTC not listed" />
+          <button type="submit" class="btn btn-sm">Add</button>
+        </form>
       </section>
 
-      <section class="card span-full" aria-labelledby="labs-heading">
+      <section id="social-history-card" class="card" aria-labelledby="social-history-heading">
         <div class="section-header-row">
-          <h2 id="labs-heading">Recent Labs &amp; Diagnostic Results</h2>
-          <span class="section-window-tag">Last 2 years</span>
+          <h2 id="social-history-heading">Social History</h2>
+          <span class="section-window-tag">Smoking, lifestyle &amp; SDOH</span>
         </div>
-        <p id="labs-empty" class="item-meta">No laboratory or diagnostic results recorded in the past 2 years.</p>
-        <table id="labs-table" class="results-table" aria-label="Recent laboratory results" hidden>
+        <div id="social-history-error" class="banner banner-error" role="alert" hidden></div>
+        <p id="social-history-empty" class="item-meta">No social history observations documented in this record.</p>
+        <ul id="social-history-list" class="clinical-list" hidden></ul>
+      </section>
+
+      <section id="family-history-card" class="card" aria-labelledby="family-history-heading">
+        <div class="section-header-row">
+          <h2 id="family-history-heading">Pertinent Family History</h2>
+          <span class="section-window-tag">First-degree &amp; relatives</span>
+        </div>
+        <div id="family-history-error" class="banner banner-error" role="alert" hidden></div>
+        <p id="family-history-empty" class="item-meta">No family medical history documented in this record.</p>
+        <ul id="family-history-list" class="clinical-list" hidden></ul>
+      </section>
+    </div>
+  </div>
+
+  <section id="encounters-card" class="card span-full" aria-labelledby="encounters-heading">
+    <div class="section-header-row">
+      <h2 id="encounters-heading">Recent Visits &amp; Encounters</h2>
+      <span class="section-window-tag">Last 2 years</span>
+    </div>
+    <div id="encounters-error" class="banner banner-error" role="alert" hidden></div>
+    <p id="encounters-empty" class="item-meta">No healthcare visits recorded in the past 2 years.</p>
+    <ul id="encounters-list" class="clinical-list" hidden></ul>
+    <details id="older-encounters-drawer" class="section-drawer" hidden>
+      <summary id="older-encounters-summary">View Older Visits (&gt; 2 years ago)</summary>
+      <div class="drawer-content"><ul id="older-encounters-list" class="clinical-list"></ul></div>
+    </details>
+  </section>
+
+  <section class="card span-full" aria-labelledby="vitals-heading">
+    <h2 id="vitals-heading">Vital Signs</h2>
+    <div id="obs-error" class="banner banner-error" role="alert" hidden></div>
+    <p id="vitals-empty" class="banner" hidden>No vital signs recorded in this sandbox record.</p>
+    <table class="results-table" aria-label="Most recent vital signs">
+      <thead><tr><th scope="col">Vital Sign</th><th scope="col">Result</th><th scope="col">Date</th></tr></thead>
+      <tbody>
+        <tr><td class="result-label">Blood pressure<span class="result-subnote">Pressure in arteries when the heart beats and rests</span></td><td class="result-value" id="val-bp">Not recorded</td><td class="result-date" id="date-bp">—</td></tr>
+        <tr><td class="result-label">Heart rate<span class="result-subnote">Number of heartbeats per minute (pulse)</span></td><td class="result-value" id="val-hr">Not recorded</td><td class="result-date" id="date-hr">—</td></tr>
+        <tr><td class="result-label">Respiratory rate<span class="result-subnote">Number of breaths per minute</span></td><td class="result-value" id="val-rr">Not recorded</td><td class="result-date" id="date-rr">—</td></tr>
+        <tr><td class="result-label">Body temperature<span class="result-subnote">Checks for fever or low body temperature</span></td><td class="result-value" id="val-temp">Not recorded</td><td class="result-date" id="date-temp">—</td></tr>
+        <tr><td class="result-label">Oxygen saturation (SpO₂)<span class="result-subnote">Percentage of oxygen carried in the blood</span></td><td class="result-value" id="val-spo2">Not recorded</td><td class="result-date" id="date-spo2">—</td></tr>
+        <tr><td class="result-label">Height</td><td class="result-value" id="val-height">Not recorded</td><td class="result-date" id="date-height">—</td></tr>
+        <tr><td class="result-label">Weight</td><td class="result-value" id="val-weight">Not recorded</td><td class="result-date" id="date-weight">—</td></tr>
+        <tr><td class="result-label">BMI<span class="result-subnote">Body Mass Index (weight relative to height)</span></td><td class="result-value" id="val-bmi">Not recorded</td><td class="result-date" id="date-bmi">—</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card span-full" aria-labelledby="labs-heading">
+    <div class="section-header-row">
+      <h2 id="labs-heading">Recent Labs &amp; Diagnostic Results</h2>
+      <span class="section-window-tag">Last 2 years</span>
+    </div>
+    <p id="labs-empty" class="item-meta">No laboratory or diagnostic results recorded in the past 2 years.</p>
+    <table id="labs-table" class="results-table" aria-label="Recent laboratory results" hidden>
+      <thead><tr><th scope="col">Lab / Test</th><th scope="col">Result</th><th scope="col">Date</th></tr></thead>
+      <tbody id="labs-tbody"></tbody>
+    </table>
+    <details id="older-labs-drawer" class="section-drawer" hidden>
+      <summary id="older-labs-summary">View Older Labs &amp; Diagnostic Results (&gt; 2 years ago)</summary>
+      <div class="drawer-content">
+        <table class="results-table" aria-label="Older laboratory results">
           <thead><tr><th scope="col">Lab / Test</th><th scope="col">Result</th><th scope="col">Date</th></tr></thead>
-          <tbody id="labs-tbody"></tbody>
+          <tbody id="older-labs-tbody"></tbody>
         </table>
-        <details id="older-labs-drawer" class="section-drawer" hidden>
-          <summary id="older-labs-summary">View Older Labs &amp; Diagnostic Results (&gt; 2 years ago)</summary>
-          <div class="drawer-content">
-            <table class="results-table" aria-label="Older laboratory results">
-              <thead><tr><th scope="col">Lab / Test</th><th scope="col">Result</th><th scope="col">Date</th></tr></thead>
-              <tbody id="older-labs-tbody"></tbody>
-            </table>
-          </div>
-        </details>
-      </section>
+      </div>
+    </details>
+  </section>
 
-      <section class="card span-full" aria-labelledby="shl-heading">
-        <h2 id="shl-heading">Share Emergency &amp; Urgent Care Summary (SMART Health Link)</h2>
-        <p class="item-meta">Creates an encrypted International Patient Summary (IPS) QR code for a no-clipboard check-in, including your chief complaint, patient-reported items, and medication/allergy verifications.</p>
-        <div class="signed-out-links">
-          <button type="button" id="create-shl-btn" class="btn btn-primary">Create SMART Health Link QR</button>
-        </div>
-        <div id="shl-error" class="banner banner-error" role="alert" style="margin-top: 1rem;" hidden></div>
-        <div id="shl-status" class="banner" role="status" aria-live="polite" style="margin-top: 1rem;" hidden></div>
-        <div id="shl-result" class="shl-box" hidden>
-          <div id="qr-container" aria-label="SMART Health Link QR code"></div>
-          <div class="shl-details">
-            <strong>Scan at Check-In</strong>
-            <p class="item-meta" style="margin: 0.25rem 0;">Encrypted with a 256-bit key. The decryption key stays inside this link and QR code.</p>
-            <div id="shl-uri-display" class="shl-uri-box"></div>
-            <button type="button" id="copy-shl-btn" class="btn">Copy Link</button>
-            <details class="bundle-preview">
-              <summary>Inspect generated IPS FHIR Document Bundle (JSON)</summary>
-              <pre id="ips-json-preview"></pre>
-            </details>
-          </div>
-        </div>
-      </section>
-    </main>
+  <section class="card span-full" aria-labelledby="shl-heading">
+    <h2 id="shl-heading">Share Emergency &amp; Urgent Care Summary (SMART Health Link)</h2>
+    <p class="item-meta">Creates an encrypted International Patient Summary (IPS) QR code for a no-clipboard check-in. Choose which sections to include below.</p>
+
+    <div class="share-options-grid" role="group" aria-label="Choose what to share in SMART Health Link">
+      <label class="share-check-label"><input type="checkbox" id="share-checkin" checked /> Check-In &amp; Triage Notes</label>
+      <label class="share-check-label"><input type="checkbox" id="share-allergies" checked /> Allergies</label>
+      <label class="share-check-label"><input type="checkbox" id="share-meds" checked /> Medications</label>
+      <label class="share-check-label"><input type="checkbox" id="share-conditions" checked /> Health Problems</label>
+      <label class="share-check-label"><input type="checkbox" id="share-results" checked /> Vitals &amp; Test Results</label>
+      <label class="share-check-label"><input type="checkbox" id="share-social" checked /> Social History</label>
+      <label class="share-check-label"><input type="checkbox" id="share-family" checked /> Family History</label>
+      <label class="share-check-label"><input type="checkbox" id="share-immunizations" checked /> Immunizations</label>
+      <label class="share-check-label"><input type="checkbox" id="share-encounters" checked /> Recent Visits</label>
+    </div>
+
+    <div class="signed-out-links">
+      <button type="button" id="create-shl-btn" class="btn btn-primary">Create SMART Health Link QR</button>
+    </div>
+    <div id="shl-error" class="banner banner-error" role="alert" style="margin-top: 1rem;" hidden></div>
+    <div id="shl-status" class="banner" role="status" aria-live="polite" style="margin-top: 1rem;" hidden></div>
+    <div id="shl-result" class="shl-box" hidden>
+      <div id="qr-container" aria-label="SMART Health Link QR code"></div>
+      <div class="shl-details">
+        <strong>Scan at Check-In</strong>
+        <p class="item-meta" style="margin: 0.25rem 0;">Encrypted with a 256-bit key. The decryption key stays inside this link and QR code.</p>
+        <div id="shl-uri-display" class="shl-uri-box"></div>
+        <button type="button" id="copy-shl-btn" class="btn">Copy Link</button>
+        <details class="bundle-preview">
+          <summary>Inspect generated IPS FHIR Document Bundle (JSON)</summary>
+          <pre id="ips-json-preview"></pre>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
   </div>
 
   <script>
@@ -507,16 +586,32 @@
       { match: "platelets", note: "Blood cells that help blood clot to stop bleeding" }
     ];
 
-    var currentRecordState = {
-      patient: null, allergies: [], medications: [], conditions: [], familyHistory: [], encounters: [], observations: [], immunizations: [],
-      allergiesConfirmed: false, noMedsConfirmed: false, noConditionsConfirmed: false, medVerification: {},
-     chiefComplaint: "", symptomOnset: "", painLevel: "", lastAte: "", preferredPharmacy: "", patientReportedAllergies: [], patientReportedMeds: []
-    };
+    function createEmptyState() {
+      return {
+        patient: null, patientAgeYears: null,
+        allergies: [], medications: [], conditions: [], familyHistory: [], encounters: [],
+        vitalsObservations: [], labObservations: [], socialHistory: [], immunizations: [],
+        allergiesConfirmed: false, noMedsConfirmed: false, noConditionsConfirmed: false, medVerification: {},
+        chiefComplaint: "", symptomOnset: "", painLevel: "", painQualities: [], painLocation: "",
+        lastAte: "", pregnancyStatus: "", preferredPharmacy: "", interpreterNeeded: false, privateTriageRequested: false,
+        pedsAccompaniedBy: "", pedsLastMed: "", pedsLastMedTime: "", pedsHydration: "",
+        patientReportedAllergies: [], patientReportedMeds: []
+      };
+    }
+
+    var currentRecordState = createEmptyState();
 
     document.getElementById("chief-complaint-input").addEventListener("input", function (e) { currentRecordState.chiefComplaint = e.target.value.trim(); });
+    document.getElementById("pain-location-input").addEventListener("input", function (e) { currentRecordState.painLocation = e.target.value.trim(); });
     document.getElementById("pharmacy-input").addEventListener("input", function (e) { currentRecordState.preferredPharmacy = e.target.value.trim(); });
+    document.getElementById("peds-med-time-input").addEventListener("input", function (e) { currentRecordState.pedsLastMedTime = e.target.value.trim(); });
 
-    function bindChipGroup(selector, stateKey) {
+    document.getElementById("toggle-mask-btn").addEventListener("click", function () {
+      showUnmaskedIds = !showUnmaskedIds;
+      renderExtendedDemographics(currentRecordState.patient);
+    });
+
+    function bindChipGroup(selector, stateKey, onChange) {
       document.querySelectorAll(selector).forEach(function (btn) {
         btn.addEventListener("click", function () {
           var val = btn.getAttribute("data-value");
@@ -533,13 +628,63 @@
               btn.classList.add("active");
             }
           }
+          if (typeof onChange === "function") onChange(currentRecordState[stateKey]);
         });
       });
     }
+
     bindChipGroup(".onset-chip", "symptomOnset");
     bindChipGroup(".npo-chip", "lastAte");
-    bindChipGroup(".pain-chip", "painLevel");
+    bindChipGroup(".preg-chip", "pregnancyStatus");
+    bindChipGroup(".peds-accomp-chip", "pedsAccompaniedBy");
+    bindChipGroup(".peds-hydro-chip", "pedsHydration");
+
+    bindChipGroup(".pain-chip", "painLevel", function (val) {
+      var showDetails = val !== "" && parseInt(val, 10) > 0;
+      document.getElementById("pain-details-panel").hidden = !showDetails;
+      if (!showDetails) {
+        currentRecordState.painQualities = [];
+        currentRecordState.painLocation = "";
+        document.getElementById("pain-location-input").value = "";
+        document.querySelectorAll(".pain-quality-chip").forEach(function (b) { b.classList.remove("active"); });
+      }
+    });
+
+    bindChipGroup(".peds-med-chip", "pedsLastMed", function (val) {
+      var showTime = val !== "" && val !== "None";
+      var timeInput = document.getElementById("peds-med-time-input");
+      timeInput.hidden = !showTime;
+      if (!showTime) { currentRecordState.pedsLastMedTime = ""; timeInput.value = ""; }
+    });
+
+    document.querySelectorAll(".pain-quality-chip").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var val = btn.getAttribute("data-value");
+        var idx = currentRecordState.painQualities.indexOf(val);
+        if (idx === -1) {
+          currentRecordState.painQualities.push(val);
+          btn.classList.add("active");
+        } else {
+          currentRecordState.painQualities.splice(idx, 1);
+          btn.classList.remove("active");
+        }
+      });
+    });
+
+    document.getElementById("interpreter-toggle-btn").addEventListener("click", function () {
+      currentRecordState.interpreterNeeded = !currentRecordState.interpreterNeeded;
+      this.classList.toggle("active", currentRecordState.interpreterNeeded);
+      this.textContent = currentRecordState.interpreterNeeded ? "\u2713 Medical interpreter requested" : "Need a medical interpreter";
+    });
+
+    document.getElementById("private-triage-btn").addEventListener("click", function () {
+      currentRecordState.privateTriageRequested = !currentRecordState.privateTriageRequested;
+      this.classList.toggle("active-subtle", currentRecordState.privateTriageRequested);
+      this.textContent = currentRecordState.privateTriageRequested ? "Noted — speak with nurse alone" : "Request to speak with nurse alone";
+    });
+
     document.getElementById("print-summary-btn").addEventListener("click", function () { window.print(); });
+
     document.getElementById("add-allergy-form").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = document.getElementById("add-allergy-input");
@@ -550,6 +695,7 @@
       input.value = "";
       renderAllergies(currentRecordState.allergies);
     });
+
     document.getElementById("add-med-form").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = document.getElementById("add-med-input");
@@ -598,16 +744,12 @@
       var s = String(val).trim();
       return s.length <= 4 ? "••••" : "•••• " + s.slice(-4);
     }
-function getPatientExtensionText(patient, urlMatch) {
+    function getPatientExtensionText(patient, urlMatch) {
       if (!patient || !Array.isArray(patient.extension)) return "";
       var ext = patient.extension.find(function (e) { return e && e.url && e.url.indexOf(urlMatch) !== -1; });
       if (!ext) return "";
       if (typeof ext.valueString === "string") return ext.valueString;
       if (typeof ext.valueCode === "string") return ext.valueCode;
-      if (ext.valueAddress) {
-        var a = ext.valueAddress;
-        return [a.city, a.state, a.country].filter(Boolean).join(", ");
-      }
       if (Array.isArray(ext.extension)) {
         var textSub = ext.extension.find(function (sub) { return sub && sub.url === "text" && sub.valueString; });
         if (textSub) return textSub.valueString;
@@ -667,7 +809,6 @@ function getPatientExtensionText(patient, urlMatch) {
 
       var items = [], hasSensitiveIds = false;
 
-      // Alternate / Maiden / Former Names
       if (Array.isArray(patient.name) && patient.name.length > 1) {
         var primaryName = formatPatientName(patient);
         var otherNames = patient.name.map(function (n) {
@@ -678,7 +819,6 @@ function getPatientExtensionText(patient, urlMatch) {
         if (otherNames.length > 0) items.push({ label: "Other / Former Names", value: otherNames.join(", "), mono: false });
       }
 
-      // Address, Phone, Email
       var addrs = formatPatientAddresses(patient.address);
       if (addrs.length > 0) items.push({ label: addrs.length > 1 ? "Addresses" : "Home Address", value: addrs.join(" | "), mono: false });
 
@@ -694,7 +834,6 @@ function getPatientExtensionText(patient, urlMatch) {
         if (emails.length > 0) items.push({ label: "Email", value: emails.join(", "), mono: false });
       }
 
-      // Official Identifiers (MRN, SSN, DL, Passport, Insurance)
       if (Array.isArray(patient.identifier)) {
         patient.identifier.forEach(function (ident) {
           var parsed = parsePatientIdentifier(ident);
@@ -704,7 +843,6 @@ function getPatientExtensionText(patient, urlMatch) {
         });
       }
 
-      // Extra Demographics & US Core Extensions
       var birthSex = getPatientExtensionText(patient, "us-core-birthsex");
       if (birthSex) items.push({ label: "Birth Sex", value: birthSex === "M" ? "Male" : birthSex === "F" ? "Female" : birthSex, mono: false });
 
@@ -717,24 +855,6 @@ function getPatientExtensionText(patient, urlMatch) {
       if (patient.maritalStatus) {
         var ms = getConceptDisplay(patient.maritalStatus, "");
         if (ms) items.push({ label: "Marital Status", value: ms, mono: false });
-      }
-
-      var maidenName = getPatientExtensionText(patient, "mothersMaidenName");
-      if (maidenName) items.push({ label: "Mother's Maiden Name", value: maidenName, mono: false });
-
-      var birthPlace = getPatientExtensionText(patient, "birthPlace");
-      if (birthPlace) items.push({ label: "Birth Place", value: birthPlace, mono: false });
-
-      if (patient.multipleBirthBoolean === true || typeof patient.multipleBirthInteger === "number") {
-        var mbText = typeof patient.multipleBirthInteger === "number"
-          ? ("Yes (Birth order #" + patient.multipleBirthInteger + " — verify identity carefully)")
-          : "Yes (Twin / Multiple — verify identity carefully)";
-        items.push({ label: "Multiple Birth", value: mbText, mono: false });
-      }
-
-      if (Array.isArray(patient.communication) && patient.communication.length > 0) {
-        var langs = patient.communication.map(function (c) { return c && c.language ? getConceptDisplay(c.language, "") : ""; }).filter(Boolean);
-        if (langs.length > 0) items.push({ label: "Preferred Language", value: langs.join(", "), mono: false });
       }
 
       if (Array.isArray(patient.generalPractitioner) && patient.generalPractitioner.length > 0) {
@@ -782,15 +902,19 @@ function getPatientExtensionText(patient, urlMatch) {
       if (first.asNeededBoolean === true) parts.push("as needed (PRN)");
       return parts.length > 0 ? parts.join(" • ") : "Sig / dosing instructions not specified in record";
     }
-    function calculateAge(birthDateStr, refStr) {
-      if (!birthDateStr || typeof birthDateStr !== "string") return "Not recorded";
-      var p = birthDateStr.split("-"); if (p.length < 3) return "Not recorded";
+    function calculateAgeNumber(birthDateStr, refStr) {
+      if (!birthDateStr || typeof birthDateStr !== "string") return null;
+      var p = birthDateStr.split("-"); if (p.length < 3) return null;
       var dob = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
-      if (isNaN(dob.getTime())) return "Not recorded";
+      if (isNaN(dob.getTime())) return null;
       var end = refStr ? new Date(refStr) : new Date(); if (isNaN(end.getTime())) end = new Date();
       var age = end.getFullYear() - dob.getFullYear(), md = end.getMonth() - dob.getMonth();
       if (md < 0 || (md === 0 && end.getDate() < dob.getDate())) age--;
-      return age >= 0 ? age + " years" : "Not recorded";
+      return age >= 0 ? age : null;
+    }
+    function calculateAge(birthDateStr, refStr) {
+      var n = calculateAgeNumber(birthDateStr, refStr);
+      return n !== null ? (n + " years") : "Not recorded";
     }
     function isBirthMonth(b) { if (!b || typeof b !== "string") return false; var p = b.split("-"); return p.length >= 2 && (parseInt(p[1], 10) - 1) === new Date().getMonth(); }
     function formatDate(d) {
@@ -802,7 +926,7 @@ function getPatientExtensionText(patient, urlMatch) {
     function hasAnyLoincCode(cc, codes) { return Boolean(cc && Array.isArray(cc.coding) && cc.coding.some(function (c) { return c && codes.indexOf(c.code) !== -1; })); }
     function formatQuantity(q) { if (!q || typeof q.value !== "number") return null; return (Math.round(q.value * 100) / 100 + " " + (q.unit || q.code || "")).trim(); }
     function getMostRecentByCodes(obsList, codes) {
-      var m = obsList.filter(function (o) { return o && o.resourceType === "Observation" && hasAnyLoincCode(o.code, codes); });
+      var m = (obsList || []).filter(function (o) { return o && o.resourceType === "Observation" && hasAnyLoincCode(o.code, codes); });
       if (m.length === 0) return null;
       m.sort(function (a, b) { return getObservationTimestamp(b) - getObservationTimestamp(a); });
       return m[0];
@@ -918,27 +1042,56 @@ function getPatientExtensionText(patient, urlMatch) {
       var recentEd = (currentRecordState.encounters || []).filter(function (enc) { var s = classifyEncounterSetting(enc); return s && s.isEd && getEncounterTimestamp(enc) >= (Date.now() - 14 * 86400000); });
       if (recentEd.length > 0) flags.push("Recent Emergency Dept visit within past 14 days (" + formatDate((recentEd[0].period && (recentEd[0].period.start || recentEd[0].period.end)) || "") + ")");
 
-      var obs = currentRecordState.observations || [], bp = extractBloodPressure(obs);
+      var obs = currentRecordState.vitalsObservations || [], bp = extractBloodPressure(obs);
       if (bp.found && bp.status && bp.status.label === "High (Stage 2)") flags.push("Elevated Blood Pressure (Stage 2): " + bp.text + " on " + bp.date);
       var spo2 = getMostRecentByCodes(obs, VITAL_LOINC_GROUPS.spo2);
       if (spo2 && spo2.valueQuantity && typeof spo2.valueQuantity.value === "number" && spo2.valueQuantity.value < 95) flags.push("Low Oxygen Saturation (SpO₂): " + formatQuantity(spo2.valueQuantity));
       var temp = getMostRecentByCodes(obs, VITAL_LOINC_GROUPS.temperature);
       if (temp && temp.valueQuantity) { var ts = classifyMeasure("temperature", temp.valueQuantity.value, temp.valueQuantity.unit || temp.valueQuantity.code); if (ts && ts.label === "Fever") flags.push("Fever recorded: " + formatQuantity(temp.valueQuantity)); }
 
+      if (currentRecordState.patientAgeYears !== null && currentRecordState.patientAgeYears < 18) {
+        var wt = getMostRecentByCodes(obs, VITAL_LOINC_GROUPS.weight);
+        var wtTs = wt ? getObservationTimestamp(wt) : 0;
+        if (!wt || !wtTs || (Date.now() - wtTs) > (30 * 86400000)) {
+          flags.push("Pediatric dosing safety: Obtain current weight in kg at triage (no weight recorded within past 30 days).");
+        }
+      }
+
       if (flags.length === 0) { bannerEl.hidden = true; return; }
       bannerEl.hidden = false;
       flags.forEach(function (f) { var li = document.createElement("li"); li.textContent = f; listEl.appendChild(li); });
     }
 
+    function applyAgeAdaptations(patient, ageNum) {
+      var isPeds = ageNum !== null && ageNum < 18;
+      var isYoungChild = ageNum !== null && ageNum < 5;
+      var isMale = patient && patient.gender === "male";
+
+      document.getElementById("peds-checkin-panel").hidden = !isPeds;
+      document.getElementById("peds-hydration-block").hidden = !isYoungChild;
+      document.getElementById("pregnancy-checkin-block").hidden = isMale || (ageNum !== null && ageNum < 11);
+      document.getElementById("pain-scale-label").textContent = isPeds
+        ? "Current Pain Level (0 = No hurt, 10 = Hurts worst — Wong-Baker / FLACC)"
+        : "Current Pain Level (0 = None, 10 = Worst)";
+    }
+
     function renderPatientIdentity(patient) {
       if (!patient) return;
       var fullName = formatPatientName(patient), isDeceased = Boolean(patient.deceasedBoolean === true || patient.deceasedDateTime), dStr = typeof patient.deceasedDateTime === "string" ? patient.deceasedDateTime : "";
+      currentRecordState.patientAgeYears = calculateAgeNumber(patient.birthDate, isDeceased ? dStr : null);
+
       document.title = fullName + (isDeceased ? " (Deceased)" : "") + " — Health Summary";
       document.getElementById("page-title").textContent = fullName + " — Health Record";
       var nameEl = document.getElementById("patient-name"); nameEl.textContent = fullName;
       if (isDeceased) appendBadgeToElement(nameEl, "Deceased", "badge-deceased");
+      else if (currentRecordState.patientAgeYears !== null && currentRecordState.patientAgeYears < 18) appendBadgeToElement(nameEl, "Pediatric", "badge-category");
+
       document.getElementById("patient-gender").textContent = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "Not recorded";
       var dobEl = document.getElementById("patient-dob"); dobEl.textContent = patient.birthDate || "Not recorded";
+
+      var langs = Array.isArray(patient.communication) ? patient.communication.map(function (c) { return c && c.language ? getConceptDisplay(c.language, "") : ""; }).filter(Boolean) : [];
+      document.getElementById("patient-language").textContent = langs.length > 0 ? langs.join(", ") : "Not recorded";
+
       var card = document.getElementById("identity-card"), banner = document.getElementById("deceased-banner"), dBlock = document.getElementById("deceased-date-block");
       if (isDeceased) {
         card.classList.add("card-deceased"); banner.hidden = false;
@@ -954,7 +1107,24 @@ function getPatientExtensionText(patient, urlMatch) {
           var cake = document.createElement("span"); cake.className = "bday-cake"; cake.setAttribute("role", "img"); cake.setAttribute("aria-label", "Birth month"); cake.textContent = "\uD83C\uDF82"; dobEl.appendChild(cake);
         }
       }
+      applyAgeAdaptations(patient, currentRecordState.patientAgeYears);
       renderExtendedDemographics(patient);
+    }
+
+    function renderWeightRow(obsList) {
+      var o = getMostRecentByCodes(obsList, VITAL_LOINC_GROUPS.weight), q = o ? o.valueQuantity : null, rd = o ? (o.effectiveDateTime || o.issued) : "";
+      var display = "Not recorded";
+      if (q && typeof q.value === "number") {
+        var unit = (q.unit || q.code || "").toLowerCase();
+        display = formatQuantity(q);
+        if (unit.indexOf("lb") !== -1) {
+          var kg = Math.round((q.value * 0.453592) * 10) / 10;
+          display += " (" + kg + " kg)";
+        }
+      }
+      setCellWithBadge(document.getElementById("val-weight"), display, null);
+      document.getElementById("date-weight").textContent = (q && rd) ? formatDate(rd) : "—";
+      return Boolean(q);
     }
 
     function renderSingleRow(obsList, codes, vId, dId, key) {
@@ -990,9 +1160,28 @@ function getPatientExtensionText(patient, urlMatch) {
     function renderObservations(obsList) {
       var bp = extractBloodPressure(obsList);
       setCellWithBadge(document.getElementById("val-bp"), bp.text, bp.status); document.getElementById("date-bp").textContent = bp.date;
-      var any = bp.found | renderSingleRow(obsList, VITAL_LOINC_GROUPS.heartRate, "val-hr", "date-hr", "heartRate") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.respRate, "val-rr", "date-rr", "respRate") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.temperature, "val-temp", "date-temp", "temperature") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.spo2, "val-spo2", "date-spo2", "spo2") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.height, "val-height", "date-height", null) | renderSingleRow(obsList, VITAL_LOINC_GROUPS.weight, "val-weight", "date-weight", null) | renderSingleRow(obsList, VITAL_LOINC_GROUPS.bmi, "val-bmi", "date-bmi", "bmi");
+      var any = bp.found | renderSingleRow(obsList, VITAL_LOINC_GROUPS.heartRate, "val-hr", "date-hr", "heartRate") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.respRate, "val-rr", "date-rr", "respRate") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.temperature, "val-temp", "date-temp", "temperature") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.spo2, "val-spo2", "date-spo2", "spo2") | renderSingleRow(obsList, VITAL_LOINC_GROUPS.height, "val-height", "date-height", null) | renderWeightRow(obsList) | renderSingleRow(obsList, VITAL_LOINC_GROUPS.bmi, "val-bmi", "date-bmi", "bmi");
       document.getElementById("vitals-empty").hidden = Boolean(any);
-     renderTriageHighlights();
+      renderTriageHighlights();
+    }
+
+    function renderSocialHistory(list) {
+      var listEl = document.getElementById("social-history-list"), emptyEl = document.getElementById("social-history-empty");
+      listEl.innerHTML = "";
+      var sorted = (list || []).slice().sort(function (a, b) { return getObservationTimestamp(b) - getObservationTimestamp(a); });
+      var seen = {}, latest = [];
+      sorted.forEach(function (o) { var k = getConceptDisplay(o.code, "Social History").toLowerCase(); if (!seen[k]) { seen[k] = true; latest.push(o); } });
+      emptyEl.hidden = latest.length > 0; listEl.hidden = latest.length === 0;
+      latest.slice(0, 12).forEach(function (o) {
+        var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
+        var ns = document.createElement("span"); ns.className = "item-main"; ns.textContent = getConceptDisplay(o.code, "Social History");
+        var val = o.valueCodeableConcept ? getConceptDisplay(o.valueCodeableConcept, "") : o.valueQuantity ? formatQuantity(o.valueQuantity) : (typeof o.valueString === "string" ? o.valueString : "");
+        var ms = document.createElement("span"); ms.className = "item-meta";
+        var rd = o.effectiveDateTime || o.issued || ""; ms.textContent = rd ? formatDate(rd) : "Recorded";
+        top.appendChild(ns); top.appendChild(ms); li.appendChild(top);
+        if (val) { var vd = document.createElement("div"); vd.className = "item-dosage"; vd.textContent = val; li.appendChild(vd); }
+        listEl.appendChild(li);
+      });
     }
 
     document.getElementById("confirm-allergies-btn").addEventListener("click", function () { currentRecordState.allergiesConfirmed = !currentRecordState.allergiesConfirmed; renderAllergies(currentRecordState.allergies); });
@@ -1046,18 +1235,30 @@ function getPatientExtensionText(patient, urlMatch) {
     }
 
     document.getElementById("confirm-no-meds-btn").addEventListener("click", function () { currentRecordState.noMedsConfirmed = !currentRecordState.noMedsConfirmed; renderMedications(currentRecordState.medications); });
+    document.getElementById("confirm-all-meds-btn").addEventListener("click", function () {
+      var active = (currentRecordState.medications || []).filter(function (m) { return !m.status || m.status === "active"; });
+      var allTaking = active.length > 0 && active.every(function (m, idx) { return currentRecordState.medVerification[m.id || ("med-" + idx)] === "taking"; });
+      active.forEach(function (m, idx) { currentRecordState.medVerification[m.id || ("med-" + idx)] = allTaking ? "" : "taking"; });
+      renderMedications(currentRecordState.medications);
+    });
+
     function renderMedications(meds) {
-      var cardEl = document.getElementById("meds-card"), statusBox = document.getElementById("meds-status-box"), listEl = document.getElementById("meds-list"), btn = document.getElementById("confirm-no-meds-btn"), hint = document.getElementById("meds-verify-hint");
+      var cardEl = document.getElementById("meds-card"), statusBox = document.getElementById("meds-status-box"), listEl = document.getElementById("meds-list"), noBtn = document.getElementById("confirm-no-meds-btn"), allBtn = document.getElementById("confirm-all-meds-btn");
       statusBox.innerHTML = ""; listEl.innerHTML = ""; cardEl.classList.remove("card-priority", "card-confirmed-safe");
       var active = (meds || []).filter(function (m) { return !m.status || m.status === "active"; }), pt = currentRecordState.patientReportedMeds || [];
       if (active.length === 0 && pt.length === 0) {
-        listEl.hidden = true; hint.hidden = true; btn.hidden = false;
+        listEl.hidden = true; allBtn.hidden = true; noBtn.hidden = false;
         var box = document.createElement("div");
-        if (currentRecordState.noMedsConfirmed) { btn.classList.add("active-confirm"); btn.textContent = "\u2713 Confirmed at Check-In"; cardEl.classList.add("card-confirmed-safe"); box.className = "pertinent-negative-box"; box.textContent = "Patient-Verified at Check-In: No Active Medications"; }
-        else { btn.classList.remove("active-confirm"); btn.textContent = "Confirm No Active Meds"; box.className = "unverified-box"; box.textContent = "No active medications documented — tap 'Confirm No Active Meds' if accurate, or add OTC/home meds below."; }
+        if (currentRecordState.noMedsConfirmed) { noBtn.classList.add("active-confirm"); noBtn.textContent = "\u2713 Confirmed at Check-In"; cardEl.classList.add("card-confirmed-safe"); box.className = "pertinent-negative-box"; box.textContent = "Patient-Verified at Check-In: No Active Medications"; }
+        else { noBtn.classList.remove("active-confirm"); noBtn.textContent = "Confirm No Active Meds"; box.className = "unverified-box"; box.textContent = "No active medications documented — tap 'Confirm No Active Meds' if accurate, or add OTC/home meds below."; }
         statusBox.appendChild(box); renderTriageHighlights(); return;
       }
-      btn.hidden = true; cardEl.classList.add("card-priority"); listEl.hidden = false; hint.hidden = active.length === 0;
+      noBtn.hidden = true; cardEl.classList.add("card-priority"); listEl.hidden = false;
+      allBtn.hidden = active.length === 0;
+      var allTaking = active.length > 0 && active.every(function (m, idx) { return currentRecordState.medVerification[m.id || ("med-" + idx)] === "taking"; });
+      allBtn.classList.toggle("active-confirm", allTaking);
+      allBtn.textContent = allTaking ? "\u2713 All Meds Verified" : "Confirm All Meds Accurate";
+
       active.forEach(function (med, idx) {
         var medKey = med.id || ("med-" + idx), vs = currentRecordState.medVerification[medKey] || "", label = getConceptDisplay(med.medicationCodeableConcept, "Unnamed medication"), isHigh = HIGH_ALERT_KEYWORDS.some(function (kw) { return label.toLowerCase().indexOf(kw) !== -1; }), note = lookupContextNote(label, MED_NOTE_MAP);
         var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
@@ -1215,19 +1416,22 @@ function getPatientExtensionText(patient, urlMatch) {
     function fetchAllClinicalData(client, patientId) {
       var id = encodeURIComponent(String(patientId).replace(/^Patient\//, ""));
       return Promise.all([
-client.request("Observation?patient=" + id + "&category=vital-signs&_sort=-date&_count=100").then(function (b) {
-          currentRecordState.observations = extractBundleResources(b, "Observation");
-          renderObservations(currentRecordState.observations);
+        client.request("Observation?patient=" + id + "&category=vital-signs&_sort=-date&_count=100").then(function (b) {
+          currentRecordState.vitalsObservations = extractBundleResources(b, "Observation");
+          renderObservations(currentRecordState.vitalsObservations);
         }).catch(function (err) {
           var oe = document.getElementById("obs-error");
           oe.textContent = "Unable to load vital signs. (" + (err && err.message ? err.message : "request failed") + ")";
           oe.hidden = false;
         }),
         client.request("Observation?patient=" + id + "&category=laboratory&_sort=-date&_count=100").then(function (b) {
-          var labs = extractBundleResources(b, "Observation");
-          currentRecordState.observations = (currentRecordState.observations || []).concat(labs);
-          renderAllRecentLabs(labs);
+          currentRecordState.labObservations = extractBundleResources(b, "Observation");
+          renderAllRecentLabs(currentRecordState.labObservations);
         }).catch(function () {}),
+        fetchWithFallback(client, "Observation?category=social-history&_sort=-date&_count=50", "Observation?patient=" + id + "&category=social-history&_sort=-date&_count=50", "Observation", "social-history-error", "Observation.read").then(function (l) {
+          currentRecordState.socialHistory = l;
+          renderSocialHistory(l);
+        }),
         fetchWithFallback(client, "AllergyIntolerance?_count=100", "AllergyIntolerance?patient=" + id + "&_count=100", "AllergyIntolerance", "allergies-error", "AllergyIntolerance.read").then(function (l) { currentRecordState.allergies = l; renderAllergies(l); }),
         fetchResourceArray(client, "MedicationRequest?patient=" + id + "&_count=100", "MedicationRequest").then(function (l) { currentRecordState.medications = l; renderMedications(l); }),
         fetchResourceArray(client, "Condition?patient=" + id + "&_count=100", "Condition").then(function (l) { currentRecordState.conditions = l; renderConditions(l); }),
@@ -1238,49 +1442,216 @@ client.request("Observation?patient=" + id + "&category=vital-signs&_sort=-date&
     }
 
     function escapeXml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-    function buildIPSBundle() {
-      var p = currentRecordState.patient, nowIso = new Date().toISOString(), pRef = "Patient/" + (p && p.id ? p.id : "unknown");
-      function toRefs(list, t) { return (list || []).filter(function (r) { return r && r.id; }).map(function (r) { return { reference: t + "/" + r.id }; }); }
-      var ptAllergies = (currentRecordState.patientReportedAllergies || []).map(function (i) { return { resourceType: "AllergyIntolerance", id: i.id, clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] }, verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] }, code: { text: i.text }, patient: { reference: pRef }, recordedDate: nowIso, note: [{ text: "Patient-reported at check-in" }] }; });
-      var ptMeds = (currentRecordState.patientReportedMeds || []).map(function (i) { return { resourceType: "MedicationRequest", id: i.id, status: "active", intent: "order", medicationCodeableConcept: { text: i.text }, subject: { reference: pRef }, authoredOn: nowIso, note: [{ text: "Patient-reported medication/OTC at check-in" }] }; });
-      var annMeds = (currentRecordState.medications || []).map(function (m, idx) {
-        var vs = currentRecordState.medVerification[m.id || ("med-" + idx)]; if (!vs) return m;
-        var cp = JSON.parse(JSON.stringify(m)); cp.note = Array.isArray(cp.note) ? cp.note : [];
-        cp.note.push({ text: vs === "taking" ? "Patient verified at check-in: Still actively taking" : "Patient reported at check-in: Stopped taking medication", time: nowIso }); return cp;
-      }).concat(ptMeds);
-      var allAllergies = (currentRecordState.allergies || []).concat(ptAllergies);
 
-      var aSec = { title: "Allergies and Intolerances", code: { coding: [{ system: "http://loinc.org", code: "48765-2", display: "Allergies and adverse reactions Document" }] }, entry: toRefs(allAllergies, "AllergyIntolerance") };
-      if (currentRecordState.allergiesConfirmed) aSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed allergy status at check-in (" + nowIso + ").</div>" };
-      var mSec = { title: "Medication Summary", code: { coding: [{ system: "http://loinc.org", code: "10160-0", display: "History of Medication use Narrative" }] }, entry: toRefs(annMeds, "MedicationRequest") };
-      if (currentRecordState.noMedsConfirmed) mSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed no active medications at check-in (" + nowIso + ").</div>" };
-      var cSec = { title: "Problem List", code: { coding: [{ system: "http://loinc.org", code: "11450-4", display: "Problem list - Reported" }] }, entry: toRefs(currentRecordState.conditions, "Condition") };
-      if (currentRecordState.noConditionsConfirmed) cSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed no active conditions at check-in (" + nowIso + ").</div>" };
+    function buildDiscreteCheckinResources(pRef, nowIso) {
+      var resources = [], ts = Date.now();
+      var ptMeta = { tag: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATIENT-ENTERED", display: "Patient-Entered at Waiting Room Check-In (Pending Nursing Verification)" }] };
 
-      var sections = [];
-var visitNotes = [];
-      if (currentRecordState.chiefComplaint) visitNotes.push("Chief Complaint: " + currentRecordState.chiefComplaint);
-      if (currentRecordState.symptomOnset) visitNotes.push("Symptom Onset: " + currentRecordState.symptomOnset);
-      if (currentRecordState.painLevel !== "") visitNotes.push("Pain Level: " + currentRecordState.painLevel + "/10");
-      if (currentRecordState.lastAte) visitNotes.push("Last Ate/Drank (NPO): " + currentRecordState.lastAte);
-      if (currentRecordState.preferredPharmacy) visitNotes.push("Preferred Pharmacy: " + currentRecordState.preferredPharmacy);
-      if (visitNotes.length > 0) {
-        sections.push({
-          title: "Reason for Visit (Patient-Reported)",
-          code: { coding: [{ system: "http://loinc.org", code: "29299-5", display: "Reason for visit Narrative" }] },
-          text: { status: "additional", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">" + escapeXml(visitNotes.join(" | ")) + "</div>" }
+      function makeObs(idSuffix, loincCode, loincDisplay, extra) {
+        var obs = {
+          resourceType: "Observation",
+          id: "checkin-" + idSuffix + "-" + ts,
+          meta: ptMeta,
+          status: "preliminary",
+          code: { coding: [{ system: "http://loinc.org", code: loincCode, display: loincDisplay }] },
+          subject: { reference: pRef },
+          effectiveDateTime: nowIso,
+          performer: [{ reference: pRef }]
+        };
+        Object.keys(extra).forEach(function (k) { obs[k] = extra[k]; });
+        return obs;
+      }
+
+      if (currentRecordState.chiefComplaint) {
+        resources.push(makeObs("cc", "10154-3", "Chief complaint Narrative - Reported", { valueString: currentRecordState.chiefComplaint }));
+      }
+      if (currentRecordState.symptomOnset) {
+        resources.push(makeObs("onset", "85585-8", "Symptom onset", { valueString: currentRecordState.symptomOnset }));
+      }
+      if (currentRecordState.lastAte) {
+        resources.push(makeObs("npo", "75275-8", "Last oral intake", { valueString: currentRecordState.lastAte }));
+      }
+      if (currentRecordState.painLevel !== "") {
+        var painExtra = {
+          valueQuantity: { value: parseInt(currentRecordState.painLevel, 10), unit: "{score}", system: "http://unitsofmeasure.org", code: "{score}" }
+        };
+        if (currentRecordState.painLocation) {
+          painExtra.bodySite = { text: currentRecordState.painLocation };
+        }
+        if (currentRecordState.painQualities.length > 0) {
+          painExtra.component = currentRecordState.painQualities.map(function (q) {
+            return {
+              code: { coding: [{ system: "http://loinc.org", code: "38214-3", display: "Pain quality" }] },
+              valueCodeableConcept: { text: q }
+            };
+          });
+        }
+        resources.push(makeObs("pain", "72514-3", "Pain severity - 0-10 verbal numeric rating [Score] - Reported", painExtra));
+      }
+      if (currentRecordState.pregnancyStatus) {
+        var pregMap = {
+          "Yes": { code: "77386006", display: "Pregnant" },
+          "No": { code: "60001007", display: "Not pregnant" },
+          "Possible": { code: "102874004", display: "Possible pregnancy" }
+        };
+        var mapped = pregMap[currentRecordState.pregnancyStatus];
+        resources.push(makeObs("preg", "82810-3", "Pregnancy status", {
+          valueCodeableConcept: mapped
+            ? { coding: [{ system: "http://snomed.info/sct", code: mapped.code, display: mapped.display }], text: currentRecordState.pregnancyStatus }
+            : { text: currentRecordState.pregnancyStatus }
+        }));
+      }
+      if (currentRecordState.interpreterNeeded) {
+        resources.push(makeObs("interp", "54588-9", "Interpreter needed", { valueBoolean: true }));
+      }
+      if (currentRecordState.preferredPharmacy) {
+        resources.push({
+          resourceType: "Organization",
+          id: "checkin-pharmacy-" + ts,
+          meta: ptMeta,
+          type: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/organization-type", code: "prov", display: "Healthcare Provider" }], text: "Preferred Pharmacy" }],
+          name: currentRecordState.preferredPharmacy
         });
       }
-      sections.push(aSec, mSec, cSec,
-        { title: "Family History", code: { coding: [{ system: "http://loinc.org", code: "10157-6", display: "History of family member diseases Narrative" }] }, entry: toRefs(currentRecordState.familyHistory, "FamilyMemberHistory") },
-        { title: "Results", code: { coding: [{ system: "http://loinc.org", code: "30954-2", display: "Relevant diagnostic tests/laboratory data Narrative" }] }, entry: toRefs(currentRecordState.observations, "Observation") },
-        { title: "Immunizations", code: { coding: [{ system: "http://loinc.org", code: "11369-6", display: "History of Immunization Narrative" }] }, entry: toRefs(currentRecordState.immunizations, "Immunization") },
-        { title: "History of Encounters", code: { coding: [{ system: "http://loinc.org", code: "46240-8", display: "History of Hospitalizations+Outpatient visits Narrative" }] }, entry: toRefs(currentRecordState.encounters.slice(0, 15), "Encounter") }
-      );
+      if (currentRecordState.pedsAccompaniedBy) {
+        resources.push(makeObs("peds-accomp", "75274-1", "Accompanied by", { valueString: currentRecordState.pedsAccompaniedBy }));
+      }
+      if (currentRecordState.pedsLastMed && currentRecordState.pedsLastMed !== "None") {
+        resources.push({
+          resourceType: "MedicationStatement",
+          id: "checkin-peds-med-" + ts,
+          meta: ptMeta,
+          status: "completed",
+          medicationCodeableConcept: { text: currentRecordState.pedsLastMed },
+          subject: { reference: pRef },
+          dateAsserted: nowIso,
+          note: [{ text: "Given prior to arrival" + (currentRecordState.pedsLastMedTime ? ": " + currentRecordState.pedsLastMedTime : "") }]
+        });
+      }
+      if (currentRecordState.pedsHydration) {
+        resources.push(makeObs("peds-hydro", "80317-1", "Urine output / Wet diapers (patient-reported)", { valueString: currentRecordState.pedsHydration }));
+      }
+      if (currentRecordState.privateTriageRequested) {
+        resources.push({
+          resourceType: "Flag",
+          id: "checkin-safety-flag-" + ts,
+          meta: ptMeta,
+          status: "active",
+          category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/flag-category", code: "safety", display: "Safety" }] }],
+          code: { text: "DISCREET TRIAGE ALERT: Patient requested private 1:1 conversation with nurse away from visitors (assess for safety/abuse/trafficking)." },
+          subject: { reference: pRef },
+          period: { start: nowIso }
+        });
+      }
+      return resources;
+    }
+
+    function buildIPSBundle() {
+      var p = currentRecordState.patient, nowIso = new Date().toISOString(), pRef = "Patient/" + (p && p.id ? p.id : "unknown");
+      var shareCheckin = document.getElementById("share-checkin").checked;
+      var shareAllergies = document.getElementById("share-allergies").checked;
+      var shareMeds = document.getElementById("share-meds").checked;
+      var shareConditions = document.getElementById("share-conditions").checked;
+      var shareResults = document.getElementById("share-results").checked;
+      var shareSocial = document.getElementById("share-social").checked;
+      var shareFamily = document.getElementById("share-family").checked;
+      var shareImmunizations = document.getElementById("share-immunizations").checked;
+      var shareEncounters = document.getElementById("share-encounters").checked;
+
+      function toRefs(list, t) { return (list || []).filter(function (r) { return r && r.id; }).map(function (r) { return { reference: (t || r.resourceType) + "/" + r.id }; }); }
+
+      var sections = [], allRes = [];
+
+      if (shareCheckin) {
+        var checkinResources = buildDiscreteCheckinResources(pRef, nowIso);
+        var visitNotes = [];
+        if (currentRecordState.chiefComplaint) visitNotes.push("Chief Complaint: " + currentRecordState.chiefComplaint);
+        if (currentRecordState.symptomOnset) visitNotes.push("Symptom Onset: " + currentRecordState.symptomOnset);
+        if (currentRecordState.painLevel !== "") {
+          var pStr = "Pain Level: " + currentRecordState.painLevel + "/10";
+          if (currentRecordState.painQualities.length > 0) pStr += " (" + currentRecordState.painQualities.join(", ") + ")";
+          if (currentRecordState.painLocation) pStr += " at " + currentRecordState.painLocation;
+          visitNotes.push(pStr);
+        }
+        if (currentRecordState.lastAte) visitNotes.push("Last Ate/Drank (NPO): " + currentRecordState.lastAte);
+        if (currentRecordState.pregnancyStatus) visitNotes.push("Pregnancy Status: " + currentRecordState.pregnancyStatus);
+        if (currentRecordState.interpreterNeeded) visitNotes.push("Medical Interpreter Requested");
+        if (currentRecordState.preferredPharmacy) visitNotes.push("Preferred Pharmacy: " + currentRecordState.preferredPharmacy);
+        if (currentRecordState.pedsAccompaniedBy) visitNotes.push("Accompanied By: " + currentRecordState.pedsAccompaniedBy);
+        if (currentRecordState.pedsLastMed) visitNotes.push("Last Fever/Pain Med PTA: " + currentRecordState.pedsLastMed + (currentRecordState.pedsLastMedTime ? " (" + currentRecordState.pedsLastMedTime + ")" : ""));
+        if (currentRecordState.pedsHydration) visitNotes.push("Wet Diapers / Hydration: " + currentRecordState.pedsHydration);
+        if (currentRecordState.privateTriageRequested) visitNotes.push("DISCREET TRIAGE ALERT: Patient requested private 1:1 triage screening away from visitors.");
+
+        if (visitNotes.length > 0 || checkinResources.length > 0) {
+          sections.push({
+            title: "Reason for Visit & Check-In (Patient-Reported)",
+            code: { coding: [{ system: "http://loinc.org", code: "29299-5", display: "Reason for visit Narrative" }] },
+            text: { status: "additional", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">" + escapeXml(visitNotes.join(" | ")) + "</div>" },
+            entry: toRefs(checkinResources)
+          });
+          allRes = allRes.concat(checkinResources);
+        }
+      }
+
+      if (shareAllergies) {
+        var ptAllergies = (currentRecordState.patientReportedAllergies || []).map(function (i) { return { resourceType: "AllergyIntolerance", id: i.id, clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] }, verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] }, code: { text: i.text }, patient: { reference: pRef }, recordedDate: nowIso, note: [{ text: "Patient-reported at check-in" }] }; });
+        var allAllergies = (currentRecordState.allergies || []).concat(ptAllergies);
+        var aSec = { title: "Allergies and Intolerances", code: { coding: [{ system: "http://loinc.org", code: "48765-2", display: "Allergies and adverse reactions Document" }] }, entry: toRefs(allAllergies, "AllergyIntolerance") };
+        if (currentRecordState.allergiesConfirmed) aSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed allergy status at check-in (" + nowIso + ").</div>" };
+        sections.push(aSec);
+        allRes = allRes.concat(allAllergies);
+      }
+
+      if (shareMeds) {
+        var ptMeds = (currentRecordState.patientReportedMeds || []).map(function (i) { return { resourceType: "MedicationRequest", id: i.id, status: "active", intent: "order", medicationCodeableConcept: { text: i.text }, subject: { reference: pRef }, authoredOn: nowIso, note: [{ text: "Patient-reported medication/OTC at check-in" }] }; });
+        var annMeds = (currentRecordState.medications || []).map(function (m, idx) {
+          var vs = currentRecordState.medVerification[m.id || ("med-" + idx)]; if (!vs) return m;
+          var cp = JSON.parse(JSON.stringify(m)); cp.note = Array.isArray(cp.note) ? cp.note : [];
+          cp.note.push({ text: vs === "taking" ? "Patient verified at check-in: Still actively taking" : "Patient reported at check-in: Stopped taking medication", time: nowIso }); return cp;
+        }).concat(ptMeds);
+        var mSec = { title: "Medication Summary", code: { coding: [{ system: "http://loinc.org", code: "10160-0", display: "History of Medication use Narrative" }] }, entry: toRefs(annMeds, "MedicationRequest") };
+        if (currentRecordState.noMedsConfirmed) mSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed no active medications at check-in (" + nowIso + ").</div>" };
+        sections.push(mSec);
+        allRes = allRes.concat(annMeds);
+      }
+
+      if (shareConditions) {
+        var cSec = { title: "Problem List", code: { coding: [{ system: "http://loinc.org", code: "11450-4", display: "Problem list - Reported" }] }, entry: toRefs(currentRecordState.conditions, "Condition") };
+        if (currentRecordState.noConditionsConfirmed) cSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed no active conditions at check-in (" + nowIso + ").</div>" };
+        sections.push(cSec);
+        allRes = allRes.concat(currentRecordState.conditions);
+      }
+
+      if (shareSocial) {
+        sections.push({ title: "Social History", code: { coding: [{ system: "http://loinc.org", code: "29762-2", display: "Social history Narrative" }] }, entry: toRefs(currentRecordState.socialHistory.slice(0, 15), "Observation") });
+        allRes = allRes.concat(currentRecordState.socialHistory.slice(0, 15));
+      }
+
+      if (shareFamily) {
+        sections.push({ title: "Family History", code: { coding: [{ system: "http://loinc.org", code: "10157-6", display: "History of family member diseases Narrative" }] }, entry: toRefs(currentRecordState.familyHistory, "FamilyMemberHistory") });
+        allRes = allRes.concat(currentRecordState.familyHistory);
+      }
+
+      if (shareResults) {
+        var combinedResults = (currentRecordState.vitalsObservations || []).slice(0, 15).concat((currentRecordState.labObservations || []).slice(0, 25));
+        sections.push({ title: "Results", code: { coding: [{ system: "http://loinc.org", code: "30954-2", display: "Relevant diagnostic tests/laboratory data Narrative" }] }, entry: toRefs(combinedResults, "Observation") });
+        allRes = allRes.concat(combinedResults);
+      }
+
+      if (shareImmunizations) {
+        sections.push({ title: "Immunizations", code: { coding: [{ system: "http://loinc.org", code: "11369-6", display: "History of Immunization Narrative" }] }, entry: toRefs(currentRecordState.immunizations, "Immunization") });
+        allRes = allRes.concat(currentRecordState.immunizations);
+      }
+
+      if (shareEncounters) {
+        var encSlice = (currentRecordState.encounters || []).slice(0, 15);
+        sections.push({ title: "History of Encounters", code: { coding: [{ system: "http://loinc.org", code: "46240-8", display: "History of Hospitalizations+Outpatient visits Narrative" }] }, entry: toRefs(encSlice, "Encounter") });
+        allRes = allRes.concat(encSlice);
+      }
 
       var comp = { resourceType: "Composition", id: "ips-composition-" + Date.now(), status: "final", type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] }, subject: { reference: pRef }, date: nowIso, author: [{ display: "Emergency & Urgent Care Summary SMART App" }], title: "International Patient Summary — " + formatPatientName(p), section: sections };
-      var allRes = [comp].concat(p ? [p] : [], allAllergies, annMeds, currentRecordState.conditions, currentRecordState.familyHistory, currentRecordState.observations.slice(0, 35), currentRecordState.immunizations, currentRecordState.encounters.slice(0, 15));
-      return { resourceType: "Bundle", id: "ips-bundle-" + Date.now(), type: "document", timestamp: nowIso, entry: allRes.map(function (r) { return { fullUrl: "urn:uuid:" + (r.id || Math.random().toString(36).slice(2)), resource: r }; }) };
+      var bundleEntries = [comp].concat(p ? [p] : [], allRes);
+      return { resourceType: "Bundle", id: "ips-bundle-" + Date.now(), type: "document", timestamp: nowIso, entry: bundleEntries.map(function (r) { return { fullUrl: "urn:uuid:" + (r.id || Math.random().toString(36).slice(2)), resource: r }; }) };
     }
 
     function toBase64Url(buf) {
@@ -1341,9 +1712,17 @@ var visitNotes = [];
     function signOut() {
       try { sessionStorage.clear(); } catch (e) {}
       showUnmaskedIds = false;
-      currentRecordState = { patient: null, allergies: [], medications: [], conditions: [], familyHistory: [], encounters: [], observations: [], immunizations: [], allergiesConfirmed: false, noMedsConfirmed: false, noConditionsConfirmed: false, medVerification: {}, chiefComplaint: "", symptomOnset: "", painLevel: "", lastAte: "", preferredPharmacy: "", patientReportedAllergies: [], patientReportedMeds: [] };
-      document.getElementById("chief-complaint-input").value = ""; document.getElementById("pharmacy-input").value = "";
-      document.querySelectorAll(".chip-btn").forEach(function (b) { b.classList.remove("active", "active-low", "active-mid", "active-high"); });
+      currentRecordState = createEmptyState();
+      document.getElementById("chief-complaint-input").value = "";
+      document.getElementById("pain-location-input").value = "";
+      document.getElementById("pharmacy-input").value = "";
+      document.getElementById("peds-med-time-input").value = "";
+      document.getElementById("peds-med-time-input").hidden = true;
+      document.getElementById("pain-details-panel").hidden = true;
+      document.getElementById("peds-checkin-panel").hidden = true;
+      document.getElementById("interpreter-toggle-btn").textContent = "Need a medical interpreter";
+      document.getElementById("private-triage-btn").textContent = "Request to speak with nurse alone";
+      document.querySelectorAll(".chip-btn").forEach(function (b) { b.classList.remove("active", "active-subtle", "active-low", "active-mid", "active-high"); });
       document.getElementById("record-view").hidden = true; document.getElementById("loading-banner").hidden = true; document.getElementById("page-error").hidden = true;
       document.getElementById("sign-out-btn").hidden = true; document.getElementById("print-summary-btn").hidden = true;
       document.getElementById("page-title").textContent = "Patient Health Record"; document.title = "Emergency & Urgent Care Health Summary";
