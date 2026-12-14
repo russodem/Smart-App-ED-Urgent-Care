@@ -69,6 +69,13 @@
     .pain-btn.active-high { background: #dc2626; border-color: #dc2626; color: #ffffff; }
     .pain-btn.active-mid { background: #d97706; border-color: #d97706; color: #ffffff; }
     .pain-btn.active-low { background: #059669; border-color: #059669; color: #ffffff; }
+.faces-btn { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.35rem 0.55rem; border-radius: 10px; min-width: 68px; line-height: 1.15; }
+    .faces-emoji { font-size: 1.35rem; line-height: 1.1; }
+    .faces-num { font-size: 0.78rem; font-weight: 800; }
+    .faces-desc { font-size: 0.68rem; font-weight: 600; opacity: 0.9; }
+    .card-checkin-block { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 0.7rem; }
+    .fmh-select { padding: 0.42rem 0.55rem; font-family: inherit; font-size: 0.86rem; color: var(--text); background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; }
+
     .quick-add-form { display: flex; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
     .quick-add-input { flex: 1; min-width: 0; padding: 0.42rem 0.65rem; font-family: inherit; font-size: 0.88rem; color: var(--text); background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; }
     .quick-add-input:focus { outline: 2px solid var(--accent); background: #ffffff; }
@@ -220,12 +227,30 @@
         </details>
       </section>
 
-      <section id="complaint-card" class="card span-full" aria-labelledby="complaint-heading">
-        <div class="section-header-row">
-          <h2 id="complaint-heading">Waiting Room Check-In: Why I'm Here Today</h2>
-          <span class="section-window-tag">Optional — included in printout &amp; QR</span>
-        </div>
-        <textarea id="chief-complaint-input" class="complaint-textarea" placeholder="Briefly note your main symptoms or questions for the triage nurse (e.g., 'Sharp chest pain since 8 AM, worse with deep breath')..." aria-label="Why I'm here today"></textarea>
+      <div>
+            <span id="pain-scale-label" class="checkin-label">Current Pain Level (0 = None, 10 = Worst)</span>
+            <div id="adult-pain-group" class="chip-group" role="group" aria-label="Pain level 0 to 10">
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="0">0</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="1">1</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="2">2</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="3">3</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="4">4</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="5">5</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="6">6</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="7">7</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="8">8</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="9">9</button>
+              <button type="button" class="chip-btn pain-btn pain-chip" data-value="10">10</button>
+            </div>
+            <div id="peds-faces-group" class="chip-group" role="group" aria-label="Pediatric Wong-Baker FACES pain scale" hidden>
+              <button type="button" class="chip-btn faces-btn faces-chip" data-value="0"><span class="faces-emoji">😊</span><span class="faces-num">0</span><span class="faces-desc">No hurt</span></button>
+              <button type="button" class="chip-btn faces-btn faces-chip" data-value="2"><span class="faces-emoji">🙂</span><span class="faces-num">2</span><span class="faces-desc">Little bit</span></button>
+              <button type="button" class="chip-btn faces-btn faces-chip" data-value="4"><span class="faces-emoji">😐</span><span class="faces-num">4</span><span class="faces-desc">Little more</span></button>
+              <button type="button" class="chip-btn faces-btn faces-chip" data-value="6"><span class="faces-emoji">😟</span><span class="faces-num">6</span><span class="faces-desc">Even more</span></button>
+              <button type="button" class="chip-btn faces-btn faces-chip" data-value="8"><span class="faces-emoji">😢</span><span class="faces-num">8</span><span class="faces-desc">Whole lot</span></button>
+              <button type="button" class="chip-btn faces-btn faces-chip" data-value="10"><span class="faces-emoji">😭</span><span class="faces-num">10</span><span class="faces-desc">Worst</span></button>
+            </div>
+          </div>
 
         <div class="checkin-grid">
           <div>
@@ -391,22 +416,64 @@
       </section>
 
       <section id="social-history-card" class="card" aria-labelledby="social-history-heading">
-        <div class="section-header-row">
-          <h2 id="social-history-heading">Social History</h2>
-          <span class="section-window-tag">Smoking, lifestyle &amp; SDOH</span>
-        </div>
-        <div id="social-history-error" class="banner banner-error" role="alert" hidden></div>
-        <p id="social-history-empty" class="item-meta">No social history observations documented in this record.</p>
+<div class="card-checkin-block no-print">
+              <div>
+                <span class="checkin-label">Tobacco / Vaping</span>
+                <div class="chip-group">
+                  <button type="button" class="chip-btn social-tobacco-chip" data-value="Never smoker">Never</button>
+                  <button type="button" class="chip-btn social-tobacco-chip" data-value="Former smoker">Former</button>
+                  <button type="button" class="chip-btn social-tobacco-chip" data-value="Current smoker">Smoker</button>
+                  <button type="button" class="chip-btn social-tobacco-chip" data-value="Vapes / E-cigarettes">Vapes</button>
+                </div>
+              </div>
+              <div>
+                <span class="checkin-label">Alcohol Use</span>
+                <div class="chip-group">
+                  <button type="button" class="chip-btn social-alcohol-chip" data-value="None">None</button>
+                  <button type="button" class="chip-btn social-alcohol-chip" data-value="Occasional / Social">Occasional</button>
+                  <button type="button" class="chip-btn social-alcohol-chip" data-value="Daily / Heavy">Daily / Heavy</button>
+                </div>
+              </div>
+              <div>
+                <span class="checkin-label">Substance Use</span>
+                <div class="chip-group">
+                  <button type="button" class="chip-btn social-substance-chip" data-value="None">None</button>
+                  <button type="button" class="chip-btn social-substance-chip" data-value="Cannabis">Cannabis</button>
+                  <button type="button" class="chip-btn social-substance-chip" data-value="Other nonmedical substances">Other</button>
+                </div>
+              </div>
+              <div>
+                <span class="checkin-label">Living Situation (Discharge Safety)</span>
+                <div class="chip-group">
+                  <button type="button" class="chip-btn social-housing-chip" data-value="Lives with family / support">With support</button>
+                  <button type="button" class="chip-btn social-housing-chip" data-value="Lives alone">Lives alone</button>
+                  <button type="button" class="chip-btn social-housing-chip" data-value="Unstable housing / Unhoused">Unstable housing</button>
+                </div>
+              </div>
+            </div>
         <ul id="social-history-list" class="clinical-list" hidden></ul>
       </section>
 
       <section id="family-history-card" class="card" aria-labelledby="family-history-heading">
-        <div class="section-header-row">
-          <h2 id="family-history-heading">Pertinent Family History</h2>
-          <span class="section-window-tag">First-degree &amp; relatives</span>
-        </div>
-        <div id="family-history-error" class="banner banner-error" role="alert" hidden></div>
-        <p id="family-history-empty" class="item-meta">No family medical history documented in this record.</p>
+  <form id="add-fmh-form" class="quick-add-form" style="flex-wrap: wrap;">
+              <select id="add-fmh-rel" class="fmh-select" aria-label="Relative">
+                <option value="MTH|Mother">Mother</option>
+                <option value="FTH|Father">Father</option>
+                <option value="SIB|Sibling">Sibling</option>
+                <option value="CHILD|Child">Child</option>
+              </select>
+              <input type="text" id="add-fmh-cond" list="ed-fmh-suggestions" class="quick-add-input" placeholder="+ Add ED-pertinent condition (e.g., Heart attack, Clots)" aria-label="Family medical condition" />
+              <datalist id="ed-fmh-suggestions">
+                <option value="Heart Attack / Sudden Cardiac Death"></option>
+                <option value="Stroke / Aneurysm"></option>
+                <option value="Blood Clots (DVT / PE)"></option>
+                <option value="Bleeding / Clotting Disorder"></option>
+                <option value="Severe Anesthesia Reaction (Malignant Hyperthermia)"></option>
+                <option value="Diabetes"></option>
+                <option value="Asthma"></option>
+              </datalist>
+              <button type="submit" class="btn btn-sm">Add</button>
+            </form>
         <ul id="family-history-list" class="clinical-list" hidden></ul>
       </section>
     </div>
@@ -594,7 +661,8 @@
         allergiesConfirmed: false, noMedsConfirmed: false, noConditionsConfirmed: false, medVerification: {},
         chiefComplaint: "", symptomOnset: "", painLevel: "", painQualities: [], painLocation: "",
         lastAte: "", pregnancyStatus: "", preferredPharmacy: "", interpreterNeeded: false, privateTriageRequested: false,
-        pedsAccompaniedBy: "", pedsLastMed: "", pedsLastMedTime: "", pedsHydration: "",
+        pedsAccompaniedBy: "", pedsLastMed: "", pedsLastMedTime: "", pedsHydration: "", socialTobacco: "", socialAlcohol: "", socialSubstance: "", socialHousing: "",
+        patientReportedFamilyHistory: [],
         patientReportedAllergies: [], patientReportedMeds: []
       };
     }
@@ -648,6 +716,36 @@
         document.getElementById("pain-location-input").value = "";
         document.querySelectorAll(".pain-quality-chip").forEach(function (b) { b.classList.remove("active"); });
       }
+    });
+    bindChipGroup(".faces-chip", "painLevel", function (val) {
+      var showDetails = val !== "" && parseInt(val, 10) > 0;
+      document.getElementById("pain-details-panel").hidden = !showDetails;
+      if (!showDetails) {
+        currentRecordState.painQualities = [];
+        currentRecordState.painLocation = "";
+        document.getElementById("pain-location-input").value = "";
+        document.querySelectorAll(".pain-quality-chip").forEach(function (b) { b.classList.remove("active"); });
+      }
+    });
+    bindChipGroup(".social-tobacco-chip", "socialTobacco");
+    bindChipGroup(".social-alcohol-chip", "socialAlcohol");
+    bindChipGroup(".social-substance-chip", "socialSubstance");
+    bindChipGroup(".social-housing-chip", "socialHousing");
+
+    document.getElementById("add-fmh-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var relParts = document.getElementById("add-fmh-rel").value.split("|");
+      var condInput = document.getElementById("add-fmh-cond");
+      var condText = condInput.value.trim();
+      if (!condText) return;
+      currentRecordState.patientReportedFamilyHistory.push({
+        id: "pt-fmh-" + Date.now(),
+        relCode: relParts[0],
+        relDisplay: relParts[1],
+        condition: condText
+      });
+      condInput.value = "";
+      renderFamilyHistory(currentRecordState.familyHistory);
     });
 
     bindChipGroup(".peds-med-chip", "pedsLastMed", function (val) {
@@ -1068,6 +1166,8 @@
       var isMale = patient && patient.gender === "male";
 
       document.getElementById("peds-checkin-panel").hidden = !isPeds;
+      document.getElementById("adult-pain-group").hidden = isPeds;
+      document.getElementById("peds-faces-group").hidden = !isPeds;
       document.getElementById("peds-hydration-block").hidden = !isYoungChild;
       document.getElementById("pregnancy-checkin-block").hidden = isMale || (ageNum !== null && ageNum < 11);
       document.getElementById("pain-scale-label").textContent = isPeds
@@ -1315,8 +1415,10 @@
     function renderFamilyHistory(list) {
       var listEl = document.getElementById("family-history-list"), emptyEl = document.getElementById("family-history-empty");
       listEl.innerHTML = "";
-      var valid = (list || []).filter(function (f) { return f && f.status !== "entered-in-error"; });
-      emptyEl.hidden = valid.length > 0; listEl.hidden = valid.length === 0;
+   var valid = (list || []).filter(function (f) { return f && f.status !== "entered-in-error"; });
+      var ptFmh = currentRecordState.patientReportedFamilyHistory || [];
+      emptyEl.hidden = (valid.length + ptFmh.length) > 0;
+      listEl.hidden = (valid.length + ptFmh.length) === 0;
       valid.forEach(function (fmh) {
         var rel = getConceptDisplay(fmh.relationship, "Relative"), conds = Array.isArray(fmh.condition) ? fmh.condition : [];
         if (conds.length === 0) {
@@ -1437,7 +1539,18 @@
         fetchResourceArray(client, "Condition?patient=" + id + "&_count=100", "Condition").then(function (l) { currentRecordState.conditions = l; renderConditions(l); }),
         fetchWithFallback(client, "FamilyMemberHistory?_count=100", "FamilyMemberHistory?patient=" + id + "&_count=100", "FamilyMemberHistory", "family-history-error", "FamilyMemberHistory.read").then(function (l) { currentRecordState.familyHistory = l; renderFamilyHistory(l); }),
         fetchWithFallback(client, "Encounter?_sort=-date&_count=100", "Encounter?patient=" + id + "&_sort=-date&_count=100", "Encounter", "encounters-error", "Encounter.read").then(function (l) { currentRecordState.encounters = l; renderEncounters(l); }),
-        fetchResourceArray(client, "Immunization?patient=" + id + "&_count=100", "Immunization").then(function (l) { currentRecordState.immunizations = l; renderImmunizations(l); })
+        fetchResourceArray(client, "Immunization?patient=" + id + "&_count=100", "Immunization").then(function (l) { currentRecordState.immunizations = l; renderImmunizations(l); ptFmh.forEach(function (ptItem) {
+        var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
+        var ns = document.createElement("span"); ns.className = "item-main"; ns.textContent = ptItem.condition;
+        appendBadgeToElement(ns, ptItem.relDisplay, "badge-category");
+        appendBadgeToElement(ns, "Patient-Reported", "badge-patient");
+        var rm = document.createElement("button"); rm.type = "button"; rm.className = "verify-btn no-print"; rm.textContent = "Remove";
+        rm.addEventListener("click", function () {
+          currentRecordState.patientReportedFamilyHistory = currentRecordState.patientReportedFamilyHistory.filter(function (x) { return x.id !== ptItem.id; });
+          renderFamilyHistory(currentRecordState.familyHistory);
+        });
+        top.appendChild(ns); top.appendChild(rm); li.appendChild(top); listEl.appendChild(li);
+      });})
       ]);
     }
 
@@ -1486,7 +1599,13 @@
             };
           });
         }
-        resources.push(makeObs("pain", "72514-3", "Pain severity - 0-10 verbal numeric rating [Score] - Reported", painExtra));
+var isPedsPain = currentRecordState.patientAgeYears !== null && currentRecordState.patientAgeYears < 18;
+        resources.push(makeObs(
+          "pain",
+          isPedsPain ? "38221-8" : "72514-3",
+          isPedsPain ? "Wong-Baker FACES pain rating scale" : "Pain severity - 0-10 verbal numeric rating [Score] - Reported",
+          painExtra
+        ));
       }
       if (currentRecordState.pregnancyStatus) {
         var pregMap = {
@@ -1622,14 +1741,40 @@
         allRes = allRes.concat(currentRecordState.conditions);
       }
 
-      if (shareSocial) {
-        sections.push({ title: "Social History", code: { coding: [{ system: "http://loinc.org", code: "29762-2", display: "Social history Narrative" }] }, entry: toRefs(currentRecordState.socialHistory.slice(0, 15), "Observation") });
-        allRes = allRes.concat(currentRecordState.socialHistory.slice(0, 15));
+     if (shareSocial) {
+        var ptSocial = [], sTs = Date.now();
+        var sMeta = { tag: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATIENT-ENTERED", display: "Patient-Entered at Waiting Room Check-In" }] };
+        function makeSocialObs(suffix, code, display, valText) {
+          return {
+            resourceType: "Observation", id: "pt-social-" + suffix + "-" + sTs, meta: sMeta, status: "preliminary",
+            category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "social-history", display: "Social History" }] }],
+            code: { coding: [{ system: "http://loinc.org", code: code, display: display }] },
+            subject: { reference: pRef }, effectiveDateTime: nowIso, performer: [{ reference: pRef }],
+            valueCodeableConcept: { text: valText }
+          };
+        }
+        if (currentRecordState.socialTobacco) ptSocial.push(makeSocialObs("tobacco", "72166-2", "Tobacco smoking status", currentRecordState.socialTobacco));
+        if (currentRecordState.socialAlcohol) ptSocial.push(makeSocialObs("alcohol", "11331-6", "History of alcohol use", currentRecordState.socialAlcohol));
+        if (currentRecordState.socialSubstance) ptSocial.push(makeSocialObs("substance", "11343-1", "History of nonmedical drug use", currentRecordState.socialSubstance));
+        if (currentRecordState.socialHousing) ptSocial.push(makeSocialObs("housing", "71802-3", "Housing status", currentRecordState.socialHousing));
+        var allSocial = (currentRecordState.socialHistory || []).slice(0, 15).concat(ptSocial);
+        sections.push({ title: "Social History", code: { coding: [{ system: "http://loinc.org", code: "29762-2", display: "Social history Narrative" }] }, entry: toRefs(allSocial, "Observation") });
+        allRes = allRes.concat(allSocial);
       }
 
       if (shareFamily) {
-        sections.push({ title: "Family History", code: { coding: [{ system: "http://loinc.org", code: "10157-6", display: "History of family member diseases Narrative" }] }, entry: toRefs(currentRecordState.familyHistory, "FamilyMemberHistory") });
-        allRes = allRes.concat(currentRecordState.familyHistory);
+        var ptFmhRes = (currentRecordState.patientReportedFamilyHistory || []).map(function (item) {
+          return {
+            resourceType: "FamilyMemberHistory", id: item.id, status: "completed",
+            patient: { reference: pRef }, date: nowIso,
+            relationship: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-RoleCode", code: item.relCode, display: item.relDisplay }], text: item.relDisplay },
+            condition: [{ code: { text: item.condition } }],
+            note: [{ text: "Patient-reported at waiting room check-in" }]
+          };
+        });
+        var allFamily = (currentRecordState.familyHistory || []).concat(ptFmhRes);
+        sections.push({ title: "Family History", code: { coding: [{ system: "http://loinc.org", code: "10157-6", display: "History of family member diseases Narrative" }] }, entry: toRefs(allFamily, "FamilyMemberHistory") });
+        allRes = allRes.concat(allFamily);
       }
 
       if (shareResults) {
