@@ -3,7 +3,7 @@
 A patient-facing SMART on FHIR R4 web app that pulls a patient's clinical record from the SMART Health IT sandbox, highlights urgent triage risks, captures structured waiting-room check-in data, and generates an encrypted **SMART Health Link (SHL)** QR code for no-clipboard check-in.
 
 - **🚀 Launch Live App (Patient Sign-In):** https://russodem.github.io/Smart-App-ED-Urgent-Care/launch.html
-- **🎥 YouTube Demo Video (6–8 min):** *(Paste your YouTube link here before submitting)*
+- **🎥 YouTube Demo Video (6–8 min):** 
 - **🩺 Hosting Health Check:** https://russodem.github.io/Smart-App-ED-Urgent-Care/health.html
 
 ## ⚡ Quick Start: How to Launch (Reviewer Guide)
