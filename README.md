@@ -41,7 +41,7 @@ Emergency Department and Urgent Care check-ins often require patients to repeate
 - **Encrypted SMART Health Link:** Encrypts the IPS bundle client-side using the Web Crypto API (`AES-256-GCM` JWE), uploads the encrypted payload to the public SHL demo server, and renders a scannable QR code and copyable `shlink:/` URI. The 256-bit decryption key stays inside the link/QR code—never stored unencrypted on the server.
 - **Flowsheet-Ready Discrete Mapping:** Every patient-entered waiting-room response is emitted both as human-readable narrative (for standard SHL viewers) and as discrete, LOINC/SNOMED-coded FHIR resources tagged `PATIENT-ENTERED` so a receiving EHR can map them into triage flowsheets as pending nursing verification.
 
-## 🗺️ Discrete FHIR Mapping (Flowsheet-Ready)
+## 🗺️ Discrete FHIR Mapping 
 
 | Check-In Field | FHIR Resource | Standard Code (LOINC / SNOMED / RoleCode) |
 |---|---|---|
@@ -85,8 +85,8 @@ This app is 100% static HTML/CSS/JavaScript with no build step or backend requir
 
 ## ✍️ Author
 
-Built by **@russodem** to explore patient-centered interoperability, clinical triage workflows, and "Kill the Clipboard" check-in experiences using SMART on FHIR, IPS, and SMART Health Links.
+Built by [@russodem](https://github.com/russodem) as a SMART on FHIR R4 prototype for Emergency Department and Urgent Care patient check-in.
 
 ## ⚠️ Disclaimer & Contributing
 
-This is an educational and prototyping demo connected to public synthetic sandbox data (**Synthea / SMART Health IT**). **Do not enter real patient information (PHI).** Suggestions, clinical workflow feedback, and pull requests are welcome!
+This is a demonstration app connected to public synthetic data from the **SMART Health IT R4 sandbox**. **Do not enter real patient information (PHI).** Suggestions and pull requests are welcome.
