@@ -1678,7 +1678,7 @@
 
       if (currentRecordState.chiefComplaint) resources.push(makeObs("cc", "10154-3", "Chief complaint Narrative - Reported", { valueString: currentRecordState.chiefComplaint }));
       if (currentRecordState.symptomOnset) resources.push(makeObs("onset", "85585-8", "Symptom onset", { valueString: currentRecordState.symptomOnset }));
-      if (currentRecordState.lastAte) resources.push(makeObs("npo", "75275-8", "Last oral intake", { valueString: currentRecordState.lastAte }));
+      if (currentRecordState.lastAte) resources.push(makeObs("npo", "67517-3", "Last oral intake", { valueString: currentRecordState.lastAte }));
 
       var isUnder3Pain = currentRecordState.patientAgeYears !== null && currentRecordState.patientAgeYears < 3;
       var usedFacesScale = currentRecordState.painScaleMode === "faces";
@@ -1693,7 +1693,7 @@
         if (currentRecordState.painLocation) painExtra.bodySite = { text: currentRecordState.painLocation };
         if (currentRecordState.painQualities.length > 0) {
           painExtra.component = currentRecordState.painQualities.map(function (q) {
-            return { code: { coding: [{ system: "http://loinc.org", code: "38214-3", display: "Pain quality" }] }, valueCodeableConcept: { text: q } };
+            return { code: { coding: [{ system: "http://loinc.org", code: "32419-4", display: "Pain quality" }] }, valueCodeableConcept: { text: q } };
           });
         }
         resources.push(makeObs(
@@ -1715,11 +1715,11 @@
       if (currentRecordState.preferredPharmacy) {
         resources.push({ resourceType: "Organization", id: "checkin-pharmacy-" + ts, meta: ptMeta, type: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/organization-type", code: "prov", display: "Healthcare Provider" }], text: "Preferred Pharmacy" }], name: currentRecordState.preferredPharmacy });
       }
-      if (currentRecordState.pedsAccompaniedBy) resources.push(makeObs("peds-accomp", "75274-1", "Accompanied by", { valueString: currentRecordState.pedsAccompaniedBy }));
+      if (currentRecordState.pedsAccompaniedBy) resources.push({ resourceType: "Observation", id: "checkin-peds-accomp-" + ts, meta: ptMeta, status: "preliminary", code: { text: "Accompanied by" }, subject: { reference: pRef }, effectiveDateTime: nowIso, performer: [{ reference: pRef }], valueString: currentRecordState.pedsAccompaniedBy });
       if (currentRecordState.pedsLastMed && currentRecordState.pedsLastMed !== "None") {
         resources.push({ resourceType: "MedicationStatement", id: "checkin-peds-med-" + ts, meta: ptMeta, status: "completed", medicationCodeableConcept: { text: currentRecordState.pedsLastMed }, subject: { reference: pRef }, dateAsserted: nowIso, note: [{ text: "Given prior to arrival" + (currentRecordState.pedsLastMedTime ? ": " + currentRecordState.pedsLastMedTime : "") }] });
       }
-      if (currentRecordState.pedsHydration) resources.push(makeObs("peds-hydro", "80317-1", "Urine output / Wet diapers (patient-reported)", { valueString: currentRecordState.pedsHydration }));
+      if (currentRecordState.pedsHydration) resources.push({ resourceType: "Observation", id: "checkin-peds-hydro-" + ts, meta: ptMeta, status: "preliminary", code: { text: "Urine output / Wet diapers (patient-reported)" }, subject: { reference: pRef }, effectiveDateTime: nowIso, performer: [{ reference: pRef }], valueString: currentRecordState.pedsHydration });
       if (currentRecordState.privateTriageRequested) {
         resources.push({ resourceType: "Flag", id: "checkin-safety-flag-" + ts, meta: ptMeta, status: "active", category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/flag-category", code: "safety", display: "Safety" }] }], code: { text: "DISCREET TRIAGE ALERT: Patient requested private 1:1 conversation with nurse away from visitors (assess for safety/abuse/trafficking)." }, subject: { reference: pRef }, period: { start: nowIso } });
       }
