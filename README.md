@@ -1,92 +1,178 @@
 # 🚑 Emergency & Urgent Care Health Summary (SMART on FHIR)
 
-A patient-facing SMART on FHIR R4 web app that pulls a patient's clinical record from the SMART Health IT sandbox, highlights urgent triage risks, captures structured waiting-room check-in data, and generates an encrypted **SMART Health Link (SHL)** QR code for no-clipboard check-in.
+A patient-facing SMART on FHIR R4 web app that helps Emergency Department and Urgent Care patients retrieve their clinical record, review urgent triage risks, complete structured waiting-room check-in, and share an encrypted **International Patient Summary (IPS)** via a **SMART Health Link (SHL)** QR code. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds synthetic patients only.
 
-- **🚀 Launch Live App (Patient Sign-In):** https://russodem.github.io/Smart-App-ED-Urgent-Care/launch.html
-- **🎥 YouTube Demo Video (6–8 min):** 
-- **🩺 Hosting Health Check:** https://russodem.github.io/Smart-App-ED-Urgent-Care/health.html
+- **App (Launch):** https://russodem.github.io/Smart-App-ED-Urgent-Care/launch.html
+- **Repository:** https://github.com/russodem/Smart-App-ED-Urgent-Care
 
-## ⚡ Quick Start: How to Launch (Reviewer Guide)
+---
 
-1. Click **[Launch Live App](https://russodem.github.io/Smart-App-ED-Urgent-Care/launch.html)**.
-2. You will be redirected to the **SMART Health IT R4 Sandbox**. Pick any synthetic patient (try both an **adult** and a **pediatric** patient to see the age-adaptive UI) and click **Login**.
-3. On the authorization screen, click **Approve** to grant read-only access.
-4. Once redirected to `index.html`, you can:
-   - Review the **Triage Highlights Banner**, **Vital Signs**, **Recent Labs**, **Medications**, **Allergies**, **Social History**, **Family History**, and **Recent Visits**.
-   - Test the **Waiting Room Check-In** chips (tap a pain score > 0 to reveal Pain Quality & Location, or toggle *"Request to speak with nurse alone"*).
-   - Tap **Confirm All Meds Accurate** or **Confirm Allergies Accurate**, or add a patient-reported allergy, OTC medication, social history, or family history item.
-   - Scroll to the bottom, choose which sections to share, and click **Create SMART Health Link QR** to generate the QR code and inspect the discrete FHIR IPS Bundle JSON.
-5. Click **Sign out** in the top-right corner when finished to clear the session.
+## Launch instructions
 
-## 🌟 Highlights
+| Item | Value |
+|---|---|
+| **First URL to open** | https://russodem.github.io/Smart-App-ED-Urgent-Care/launch.html |
+| **Sandbox** | SMART Health IT R4 sandbox (`launch.smarthealthit.org`). No external launcher setup is needed: `launch.html` already contains the sandbox settings. |
+| **Launch mode** | Patient standalone launch (sandbox launch type `3`). |
+| **Settings to enter** | None. All configuration is public and already in `launch.html` (see Requirement 3). |
 
-- **Standalone SMART on FHIR R4 Launch:** Sign in as a patient against the SMART Health IT R4 sandbox with read-only scopes—zero manual chart entry.
-- **Triage Highlights Banner:** Automatically flags high-criticality allergies, high-alert medications (anticoagulants, insulins, opioids) including patient-reported stops, recent ED visits (within 14 days), critical vitals (Stage 2 BP, low SpO₂, fever), and outdated pediatric weights.
-- **Waiting Room Check-In ("Kill the Clipboard"):** Captures chief complaint, symptom onset, NPO status, discrete pain score/quality/location, pregnancy possibility, preferred pharmacy, and medical interpreter requests.
-- **Pediatric Adaptations (Age < 18):** Automatically switches to a visual **Wong-Baker FACES** emoji pain scale, converts weights to kilograms with a 30-day recency check, and reveals pediatric triage fields (accompanied by, last fever/pain med PTA, and hydration/wet diapers for age < 5).
-- **Discreet Safety Screening:** Includes a low-profile *"Request to speak with nurse alone"* toggle that never prints on paper and transmits silently inside the encrypted SMART Health Link as a FHIR `Flag` for private 1:1 triage screening.
-- **One-Tap Verification & Quick-Add:** Patients can confirm all active meds at once (or flag individual meds as *Still taking / Stopped*), verify pertinent negatives (No Known Allergies, No Active Meds/Conditions), and add missing allergies, OTCs, social history, and ED-pertinent family history.
-- **Selective Sharing & Encrypted SMART Health Link:** Patients choose exactly which sections to share before generating an AES-256-GCM encrypted International Patient Summary (IPS) QR code and link.
-- **Plain Static Files & Privacy-First:** No framework, no build step, no backend, and zero `localStorage` caching. Runs directly on GitHub Pages and clears all session data on sign-out.
+### Steps
 
-## ℹ️ Overview
+1. Open the first URL above (`launch.html`). The page displays `"Starting patient sign-in…"` and redirects to the SMART Health IT R4 sandbox.
+2. On **Patient Login**, choose any synthetic patient (try both an **adult** and a **pediatric** patient to see the age-adaptive UI) and select **Login**.
+3. On **Authorize App Launch**, review the requested read-only permissions and select **Approve**.
+4. The browser returns to `index.html`. **Success:** the page titled **Emergency & Urgent Care Summary** displays the patient's name, **Patient Identity**, **Waiting Room Check-In**, clinical cards (Allergies, Active Medications, Problems, Social History, Family History, Immunizations, Recent Visits, Vital Signs, Recent Labs), and **Print / Save PDF** + **Sign out** in the top right.
+5. Test the waiting-room check-in: enter a chief complaint, tap symptom onset/NPO chips, tap a pain score (or switch between **Numbers 0–10** and **Visual Faces**, or toggle **Non-verbal / Unable to self-report** to trigger the FLACC alert), and tap **Confirm All Meds Accurate** or **Confirm Allergies Accurate**.
+6. Scroll to the bottom, choose which sections to include under **Share Emergency & Urgent Care Summary**, and select **Create SMART Health Link QR**. You can scan the QR code, copy the `shlink:/` link, or expand **Inspect generated IPS FHIR Document Bundle (JSON)** to view the discrete FHIR resources.
+7. Select **Sign out** in the top-right corner to clear `sessionStorage` and reset the page.
 
-Emergency Department and Urgent Care check-ins often require patients to repeatedly fill out paper clipboards while acutely ill or in pain. This app demonstrates a patient-centered, interoperable alternative: the patient authenticates with their health record in the waiting room, verifies their chart in seconds, adds structured intake details, and hands triage a single scannable **SMART Health Link** QR code (or clean printed summary).
+`health.html` (`https://russodem.github.io/Smart-App-ED-Urgent-Care/health.html`) confirms the static site is being served. If sign-in shows an error, close the tab and start again from Step 1.
 
-### How it works
+---
 
-- **Sign-in (`launch.html`):** Starts a patient standalone OAuth2 launch using `fhirclient` (`FHIR.oauth2.authorize()`) against the SMART Health IT R4 sandbox with read-only scopes for `Patient`, `AllergyIntolerance`, `Condition`, `MedicationRequest`, `Immunization`, `Observation`, `Encounter`, and `FamilyMemberHistory`.
-- **Clinical Dashboard (`index.html`):** Fetches live FHIR R4 resources in parallel, deduplicates repeated allergy entries, surfaces plain-language context notes for common meds/conditions/labs, masks sensitive identifiers (SSN, Driver's License, Passport) until unmasked, and tucks records older than 2 years into expandable drawers.
-- **Browser-Assembled IPS:** Because the sandbox does not implement `Patient/$summary`, `index.html` assembles a FHIR Document `Bundle` (International Patient Summary) directly in the browser, filtered by the patient's **Choose what to share** checkboxes.
-- **Encrypted SMART Health Link:** Encrypts the IPS bundle client-side using the Web Crypto API (`AES-256-GCM` JWE), uploads the encrypted payload to the public SHL demo server, and renders a scannable QR code and copyable `shlink:/` URI. The 256-bit decryption key stays inside the link/QR code—never stored unencrypted on the server.
-- **Flowsheet-Ready Discrete Mapping:** Every patient-entered waiting-room response is emitted both as human-readable narrative (for standard SHL viewers) and as discrete, LOINC/SNOMED-coded FHIR resources tagged `PATIENT-ENTERED` so a receiving EHR can map them into triage flowsheets as pending nursing verification.
+## Requirement 1: Working app and clear purpose
 
-## 🗺️ Discrete FHIR Mapping 
+- **Who it is for:** Patients checking into an Emergency Department (ED) or Urgent Care clinic (and parents/guardians checking in pediatric patients), as well as the triage nurses who receive their summary.
+- **What problem it addresses:** Acutely ill or injured patients are routinely handed paper clipboards and asked to recall complex medication lists, allergies, recent visits, and medical history from memory—information that already exists electronically in their health record.
+- **What the user can do:**
+  - View a **Triage Highlights Banner** that automatically surfaces high-criticality allergies, high-alert medications (anticoagulants, insulins, opioids) including patient-reported stops, recent ED visits (within 14 days), critical vitals (Stage 2 BP, low SpO₂, fever), outdated pediatric weights (> 30 days), and FLACC pain assessment flags.
+  - Complete a structured **Waiting Room Check-In** (chief complaint, symptom onset, NPO status, age-adaptive pain assessment with custom clinical SVG **Visual Faces** or **0–10 NRS** + Pain Quality & Location, pregnancy possibility, preferred pharmacy, medical interpreter request, and pediatric check-in fields for age < 18).
+  - Use a discreet, non-printing **"Request to speak with nurse alone"** toggle for private 1:1 safety/abuse/trafficking screening.
+  - Verify active medications with one tap (**Confirm All Meds Accurate**, or individual *Still taking / Stopped* buttons), confirm pertinent negatives (*No Known Allergies*, *No Active Meds*, *No Active Conditions*), and add missing allergies, OTCs, social history, and ED-pertinent family history.
+  - Selectively choose which clinical sections to share and generate an encrypted **SMART Health Link (SHL)** QR code and International Patient Summary (IPS) JSON bundle, or print a clean summary.
+- **Changes from the starter app:** The starter app was a minimal patient standalone demo showing basic demographics and a few observations. This version adds a responsive clinical triage dashboard, 8 FHIR resource queries, automatic allergy deduplication, 2-year history drawers, plain-language context notes, masked sensitive IDs, age-adaptive pediatric/adult pain scales (FLACC / Visual Faces / NRS), one-tap medication and allergy verification, discreet safety flagging, selective SHL sharing, and discrete flowsheet-ready FHIR output.
 
-| Check-In Field | FHIR Resource | Standard Code (LOINC / SNOMED / RoleCode) |
+---
+
+## Requirement 2: FHIR data retrieval and use
+
+**Sandbox:** `https://launch.smarthealthit.org/v/r4/sim/…/fhir` (FHIR R4, synthetic data).
+
+| Resource | Requests (all `GET`) | Used for |
 |---|---|---|
-| **Chief Complaint** | `Observation` | LOINC `10154-3` (Chief complaint narrative) |
-| **Symptom Onset** | `Observation` | LOINC `85585-8` (Symptom onset) |
-| **Last Ate / Drank (NPO)** | `Observation` | LOINC `75275-8` (Last oral intake) |
-| **Adult Pain Score (0–10)** | `Observation` | LOINC `72514-3` (Pain severity 0–10 NRS) |
-| **Pediatric Pain Score (FACES)** | `Observation` | LOINC `38221-8` (Wong-Baker FACES pain rating scale) |
-| **Pain Quality & Location** | `Observation.component` / `bodySite` | LOINC `38214-3` (Pain quality) + `bodySite` |
-| **Pregnancy Possibility** | `Observation` | LOINC `82810-3` + SNOMED CT (`77386006`, `60001007`, `102874004`) |
-| **Interpreter Needed** | `Observation` | LOINC `54588-9` (`valueBoolean`) |
-| **Preferred Pharmacy** | `Organization` | `type: prov` (Preferred Pharmacy) |
-| **Discreet 1:1 Safety Request** | `Flag` | Category `safety` (non-printing silent triage alert) |
-| **Peds: Accompanied By** | `Observation` | LOINC `75274-1` (Accompanied by) |
-| **Peds: Last Fever/Pain Med PTA** | `MedicationStatement` | Status `completed` + dose/time note |
-| **Peds: Wet Diapers / Hydration** | `Observation` | LOINC `80317-1` (Urine output / hydration) |
-| **Social History (Patient-Entered)** | `Observation` (`social-history`) | LOINC `72166-2` (Tobacco), `11331-6` (Alcohol), `11343-1` (Substances), `71802-3` (Housing) |
-| **Family History (Patient-Entered)** | `FamilyMemberHistory` | HL7 `v3-RoleCode` (`MTH`, `FTH`, `SIB`, `CHILD`) |
+| `Patient` | `client.patient.read()` (`Patient/{id}`) | Identity header, age/pediatric logic, preferred language, emergency contacts, masked sensitive IDs, and deceased status |
+| `Observation` (Vitals) | `Observation?patient={id}&category=vital-signs&_sort=-date&_count=100` | Vital Signs table (BP, HR, RR, Temp, SpO₂, Height, Weight with automatic kg conversion, BMI) and triage alerts |
+| `Observation` (Labs) | `Observation?patient={id}&category=laboratory&_sort=-date&_count=100` | Recent Labs table (last 2 years) and expandable Older Labs drawer |
+| `Observation` (Social) | `Observation?category=social-history&_sort=-date&_count=50` | Social History card (smoking status, lifestyle, SDOH) |
+| `AllergyIntolerance` | `AllergyIntolerance?_count=100` (with `patient={id}` fallback) | Deduplicated Allergies card, criticality/reaction badges, and triage alerts |
+| `MedicationRequest` | `MedicationRequest?patient={id}&_count=100` | Active Medications card, dosing instructions, high-alert badges, and patient verification |
+| `Condition` | `Condition?patient={id}&_count=100` | Problems & Active Conditions card with plain-language patient notes |
+| `FamilyMemberHistory` | `FamilyMemberHistory?_count=100` (with `patient={id}` fallback) | Pertinent Family History card |
+| `Encounter` | `Encounter?_sort=-date&_count=100` (with `patient={id}` fallback) | Recent Visits card (last 2 years), Older Visits drawer, and 14-day recent ED visit alert |
+| `Immunization` | `Immunization?patient={id}&_count=100` | Immunizations card (last 2 years) and Older Immunizations drawer |
 
-## 📁 Files
+- **How the resources relate:** Every clinical resource links back to the authorized patient via its `patient` or `subject` reference (`Patient/{id}`). After `client.patient.read()` returns the active `Patient` resource, `fetchAllClinicalData(client, patientId)` executes all clinical queries in parallel using that exact patient ID so only that patient's data is retrieved and displayed.
+- **Code:** All FHIR requests and rendering live in `index.html`: `fetchAllClinicalData()`, `fetchWithFallback()`, `fetchResourceArray()`, `extractBundleResources()`, `renderObservations()`, `renderAllRecentLabs()`, `renderAllergies()`, `renderMedications()`, `renderConditions()`, `renderSocialHistory()`, `renderFamilyHistory()`, `renderEncounters()`, `renderImmunizations()`, and `renderTriageHighlights()`.
+
+---
+
+## Requirement 3: SMART workflow and settings
+
+**Library:** `fhirclient.js` v3.0.1, loaded from jsDelivr (`https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js`).
+
+| Component | In this app |
+|---|---|
+| **Launch type** | **Patient standalone launch**, started by opening `launch.html`. Launch type `3` (patient standalone) is encoded in `launchOptions` inside `sandboxIss`. Because `launch/patient` is requested, the sandbox prompts the user to select a patient during login and returns that patient context with the token. |
+| **FHIR server base URL (`iss`)** | `sandboxIss`, constructed as `https://launch.smarthealthit.org/v/r4/sim/{base64url(launchOptions)}/fhir`. `FHIR.oauth2.authorize()` fetches `{iss}/.well-known/smart-configuration` to discover the server's authorization and token endpoints automatically. |
+| **Client ID** | `my_web_app` — publicly identifies this application to the authorization server. It is not a secret. Because this is a browser-based public client with no client secret, **PKCE** protects the authorization code exchange. An **access token** is separate: a short-lived credential issued only after user sign-in and approval. |
+| **Scopes** | `launch/patient` requests patient context at login. `openid fhirUser` identifies the signed-in user. `patient/Patient.read`, `patient/AllergyIntolerance.read`, `patient/Condition.read`, `patient/MedicationRequest.read`, `patient/Immunization.read`, `patient/Observation.read`, `patient/Encounter.read`, and `patient/FamilyMemberHistory.read` grant read-only access to the signed-in patient's clinical sections. The server may grant fewer scopes than requested; any denied resource returns `401`/`403` and displays a plain-language error banner in that card without crashing the rest of the dashboard. |
+| **Redirect URI** | `index.html`, resolved by `fhirclient` to `https://russodem.github.io/Smart-App-ED-Urgent-Care/index.html`. The authorization server redirects the browser here with `?code=…&state=…`; it must match the registered redirect URI so authorization codes are never sent to an untrusted URL. |
+| **Starting authorization** | `launch.html` clears `sessionStorage` and calls `FHIR.oauth2.authorize({ clientId, scope, redirectUri, iss })`. The library performs SMART discovery, generates the PKCE `code_verifier`/`code_challenge` and `state`, stores them in `sessionStorage`, and redirects the browser to the authorization endpoint. |
+| **Completing authorization** | `index.html` calls `FHIR.oauth2.ready()`. It validates `state`, exchanges the authorization `code` + PKCE `code_verifier` at the token endpoint for an access token, and returns an authorized `client`. Every subsequent `client.patient.read()` and `client.request()` automatically sends `Authorization: Bearer {access_token}` to the FHIR server. |
+
+**Flow:** `launch.html` → SMART discovery & redirect → Sandbox patient login & scope approval → Redirect to `index.html?code=…&state=…` → `FHIR.oauth2.ready()` exchanges code for access token → Authorized FHIR `GET` requests → Dashboard render. See the [Diagram](#diagram) below.
+
+---
+
+## Requirement 4: Accurate and understandable information
+
+- **Plain-language presentation:** Clinical terms for common medications, conditions, and labs include brief, plain-language subnotes (e.g., *"Blood thinner (anticoagulant) to prevent blood clots"*, *"3-month average blood sugar level"*). Vitals and labs display color-coded status badges (*Normal*, *Elevated*, *High*, *Low*, *Fever*).
+- **Safe handling of missing data (pertinent negatives):** An empty allergy, medication, or condition list is **never** automatically labeled "No Known Allergies" or "No Active Meds." Instead, it displays an unverified dashed box stating *"No allergies listed in this record — tap 'Confirm No Allergies' if accurate, or add one below."* Only when the chart contains an explicit SNOMED NKA code or the patient actively taps the confirmation button does it show as verified.
+- **Graceful error & empty states:** Missing individual fields display `"Not recorded"` or `"—"`. If a specific FHIR query fails or lacks scope (`401`/`403`), only that section displays a plain-language error banner while the rest of the summary remains usable.
+- **Data limitations:** Displayed records reflect only what exists in the connected FHIR server (sandbox synthetic data) and are not clinically verified until reviewed by a clinician. Queries are capped at the most recent 100 entries per resource type, and items older than 2 years are tucked into expandable drawers to keep triage scannable.
+
+---
+
+## Requirement 5: Responsible development
+
+- **Synthetic data:** The app connects exclusively to the SMART Health IT R4 sandbox, which contains synthetic patient data only. **Do not enter real Protected Health Information (PHI).**
+- **Secret protection:** This repository contains no passwords, API keys, client secrets, or tokens. The app is a public OAuth2 client protected by PKCE. The access token is held only in the browser tab's `sessionStorage` (managed by `fhirclient.js`), is never written to `localStorage` or the repository, and is wiped immediately when the user clicks **Sign out**. Sensitive patient identifiers (SSN, Driver's License, Passport) are masked by default in the UI. The SMART Health Link's 256-bit AES-GCM decryption key is generated in the browser and placed in the URL fragment (`#shlink:/…`), which browsers do not transmit to web servers.
+- **Limitations:**
+  - Read-only against the FHIR server (patient-entered check-in updates are packaged into the SMART Health Link IPS bundle rather than written back to the EHR).
+  - Uses the public SHL demonstration server (`api.vaxx.link`) without a passcode; a production deployment would host encrypted payloads on a HIPAA-compliant server with optional passcode protection and configurable expiration.
+  - Plain-language medication/condition notes cover common high-frequency items and are not an exhaustive drug reference.
+
+---
+
+## Requirement 6: "Kill the Clipboard" feature
+
+- **What information it uses and shares:** Combines the patient's FHIR R4 clinical summary (filtered by the patient's **Choose what to share** checkboxes) with their waiting-room check-in inputs, medication/allergy verifications, and patient-reported items.
+- **How it works:** Because the SMART sandbox does not implement `Patient/$summary`, `buildIPSBundle()` assembles a FHIR Document `Bundle` (International Patient Summary) in the browser. `createHealthLink()` encrypts the JSON bundle client-side using the Web Crypto API (`AES-256-GCM` JWE), uploads the ciphertext to the SHL demo server, and renders a scannable QR code and copyable `shlink:/` link that opens in the SMART Health Link viewer (`viewer.tcpdev.org`).
+- **How it reduces repeated data entry:** Instead of hand-writing medications, allergies, conditions, and intake questions on paper forms, the patient verifies their existing electronic record with a few taps and hands triage a single scannable QR code.
+- **Discrete FHIR mapping for future EHR flowsheet ingestion:** Patient-entered check-in data is emitted both as human-readable narrative (for standard SHL viewers) and as discrete, coded FHIR resources tagged `PATIENT-ENTERED` (`status: preliminary`) so a receiving EHR can map them into triage flowsheets pending nursing verification:
+  - **Pain:** Adult 0–10 NRS (`LOINC 72514-3`), Visual Faces (`LOINC 38221-8`), Pain Quality (`LOINC 32419-4`), Pain Location (`bodySite`), and Under Age 3 / Non-Verbal FLACC flag (`LOINC 38213-5`).
+  - **Intake:** Chief Complaint (`10154-3`), Symptom Onset (`85585-8`), Last Oral Intake / NPO (`67517-3`), Pregnancy Status (`82810-3` + SNOMED CT), Interpreter Needed (`54588-9`), Preferred Pharmacy (`Organization`), Pediatric Accompanied By (text-coded `Observation`), Last Fever/Pain Med PTA (`MedicationStatement`), and Hydration / Wet Diapers (text-coded `Observation`).
+  - **Social & Family History:** Tobacco (`72166-2`), Alcohol (`11331-6`), Substance Use (`11343-1`), Housing (`71802-3`), and `FamilyMemberHistory` (`v3-RoleCode`).
+  - **Discreet Safety Flag:** Non-printing `Flag` resource (`category: safety`) when the patient requests to speak with the nurse alone.
+- **What currently works vs. planned improvements:** Currently works end-to-end for browser-side IPS assembly, selective sharing, AES-256-GCM encryption, QR generation, and JSON inspection (with a graceful fallback preview if the external demo SHL server is unavailable). Planned improvements include direct EHR flowsheet ingestion via SMART Health Link scanning, passcode-protected SHLs, and write-back support where EHRs permit patient-submitted `QuestionnaireResponse` or `Observation` resources.
+
+---
+
+## Files
 
 | File | Purpose |
 |---|---|
-| `index.html` | App dashboard, OAuth2 redirect target, waiting-room check-in form, IPS bundle builder, and SMART Health Link QR generator. |
-| `launch.html` | Patient standalone SMART on FHIR launch page. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check to verify GitHub Pages deployment. |
-| `.nojekyll` | Tells GitHub Pages to serve all static files as-is without Jekyll processing. |
-| `README.md` | Project documentation, reviewer launch guide, and FHIR mapping reference. |
+| `launch.html` | Starts patient standalone sign-in with `FHIR.oauth2.authorize()`. |
+| `index.html` | OAuth redirect target and complete app: triage banner, identity, waiting-room check-in, clinical cards, IPS builder, and SMART Health Link QR generator. |
+| `health.html` | Static hosting smoke check. |
+| `.nojekyll` | Tells GitHub Pages to serve static files as-is. |
+| `README.md` | Launch instructions and credential documentation (Requirements 1–6). |
 
-## ⬇️ Installation
+## Diagram
 
-This app is 100% static HTML/CSS/JavaScript with no build step or backend required. To host your own copy:
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Patient
+    participant Launch as launch.html (GitHub Pages)
+    participant Auth as SMART sandbox (auth)
+    participant App as index.html (GitHub Pages)
+    participant FHIR as SMART Health IT R4 FHIR
+    participant SHL as SHL server (api.vaxx.link)
 
-1. Fork or clone this repository with `index.html`, `launch.html`, `health.html`, and `.nojekyll` at the root.
-2. In GitHub, go to **Settings → Pages → Build and deployment**, select **Deploy from a branch**, choose `main` and `/(root)`, and click **Save**.
-3. Once deployed, open `https://<owner>.github.io/<repo>/health.html` to confirm hosting works, then open `launch.html` to sign in.
+    Note over Patient,FHIR: SMART on FHIR Sign-In
+    Patient->>Launch: Open launch.html
+    Launch->>Auth: FHIR.oauth2.authorize() (discovery + PKCE redirect)
+    Patient->>Auth: Sign in (sandbox patient) & approve read-only scopes
+    Auth-->>App: Redirect to index.html?code=...&state=...
+    App->>Auth: FHIR.oauth2.ready() (exchange code + code_verifier)
+    Auth-->>App: access_token + patient context
 
-**Requirements:**
-- A modern web browser with Web Crypto API support over HTTPS (GitHub Pages provides HTTPS automatically) or `localhost`.
-- Network access to the SMART Health IT R4 sandbox (`launch.smarthealthit.org`), jsDelivr CDN (`fhirclient`, `qrcodejs`), and the public SHL demo server.
+    Note over Patient,FHIR: Clinical Summary & Triage Dashboard
+    App->>FHIR: GET Patient/{id} (Bearer token)
+    FHIR-->>App: Patient resource
+    App->>FHIR: Parallel GET: Observation (vitals/labs/social), AllergyIntolerance, MedicationRequest, Condition, FamilyMemberHistory, Encounter, Immunization
+    FHIR-->>App: FHIR R4 Bundles
+    App->>App: Deduplicate allergies, compute triage alerts & apply age-adaptive pain scale (FLACC / Faces / NRS)
+    App-->>Patient: Render Triage Highlights, Check-In & Clinical Dashboard
 
-## ✍️ Author
+    Note over Patient,SHL: Waiting Room Check-In & SMART Health Link
+    Patient->>App: Complete check-in, verify meds/allergies, select sections & click Create SMART Health Link QR
+    App->>App: Assemble IPS Document Bundle (with discrete LOINC/SNOMED check-in resources)
+    App->>App: Encrypt Bundle via Web Crypto API (AES-256-GCM JWE + random 32-byte key)
+    App->>SHL: POST /api/shl { passcode: "", exp }
+    SHL-->>App: { id, url, managementToken }
+    App->>SHL: POST /api/shl/{id}/file (Authorization: Bearer managementToken, body: JWE)
+    SHL-->>App: 200 OK
+    App->>App: Build SHL payload { url, key, v: 1, label } (key stays in # fragment)
+    App-->>Patient: Viewer link, scannable QR code & IPS JSON preview
+    Patient->>App: Click Sign out (wipes sessionStorage)
+```
 
-Built by [@russodem](https://github.com/russodem) as a SMART on FHIR R4 prototype for Emergency Department and Urgent Care patient check-in.
+## Publishing your own copy
 
-## ⚠️ Disclaimer & Contributing
+1. Fork this repository, keeping `.nojekyll` at the root.
+2. In **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/(root)`, and save.
+3. After 1–2 minutes, open `https://<owner>.github.io/<repo>/launch.html`.
 
-This is a demonstration app connected to public synthetic data from the **SMART Health IT R4 sandbox**. **Do not enter real patient information (PHI).** Suggestions and pull requests are welcome.
+*References: [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) · [FHIR R4](https://hl7.org/fhir/R4/) · [International Patient Summary](https://hl7.org/fhir/uv/ips/) · [SMART Health Links](https://docs.smarthealthit.org/smart-health-links/)*
