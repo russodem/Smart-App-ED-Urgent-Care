@@ -85,6 +85,7 @@
     .pharmacy-result-btn { text-align: left; border: 1px solid var(--border); background: #ffffff; color: var(--text); border-radius: 6px; padding: 0.42rem 0.65rem; font-size: 0.84rem; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
     .pharmacy-result-btn:hover { background: #eff6ff; border-color: var(--accent); }
     .pharmacy-dist { font-size: 0.78rem; color: var(--muted); white-space: nowrap; font-weight: 600; }
+    .pharmacy-selected-card { margin-top: 0.45rem; padding: 0.5rem 0.7rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.45rem; }
     .fmh-quick-wrap { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
 
     .share-options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.5rem 0.85rem; margin: 0.75rem 0 0.25rem 0; padding: 0.75rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
@@ -181,7 +182,6 @@
         <h1 id="page-title">Patient Health Record</h1>
       </div>
       <div class="header-actions">
-        <button type="button" id="print-summary-btn" class="btn" hidden>Print / Save PDF</button>
         <button type="button" id="sign-out-btn" class="btn" hidden>Sign out</button>
       </div>
     </header>
@@ -238,7 +238,7 @@
       <section id="complaint-card" class="card span-full" aria-labelledby="complaint-heading">
         <div class="section-header-row">
           <h2 id="complaint-heading">Waiting Room Check-In: Why I'm Here Today</h2>
-          <span class="section-window-tag">Optional — included in printout &amp; QR</span>
+          <span class="section-window-tag">Optional — included in SMART Health Link QR</span>
         </div>
         <textarea id="chief-complaint-input" class="complaint-textarea" placeholder="Briefly note your main symptoms or questions for the triage nurse (e.g., 'Sharp chest pain since 8 AM, worse with deep breath')..." aria-label="Why I'm here today"></textarea>
 
@@ -385,14 +385,13 @@
           </div>
 
           <div>
-            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.35rem; margin-bottom: 0.4rem;">
-              <label for="pharmacy-input" class="checkin-label" style="margin-bottom: 0;">Preferred Pharmacy</label>
-              <span id="pharmacy-saved-badge" class="badge badge-normal" style="margin-left: 0;" hidden>&#10003; Saved</span>
-            </div>
+            <label for="pharmacy-input" class="checkin-label">Preferred Pharmacy</label>
             <div class="pharmacy-row">
               <input type="text" id="pharmacy-input" class="quick-add-input" placeholder="Name &amp; street/town (e.g., CVS on Main St)" />
-              <button type="button" id="find-pharmacy-btn" class="btn btn-sm no-print" title="Find nearby pharmacies using your location">Find Nearby</button>
+              <button type="button" id="add-pharmacy-btn" class="btn btn-sm no-print">Add</button>
+              <button type="button" id="find-pharmacy-btn" class="btn btn-sm no-print" title="Find nearby pharmacies within 15 miles">Find Nearby</button>
             </div>
+            <div id="pharmacy-selected-box" class="pharmacy-selected-card" hidden></div>
             <div id="pharmacy-status" class="item-meta no-print" style="margin-top: 0.3rem;" hidden></div>
             <div id="pharmacy-results" class="pharmacy-results no-print" hidden></div>
           </div>
@@ -748,7 +747,7 @@
         vitalsObservations: [], labObservations: [], socialHistory: [], immunizations: [],
         allergiesConfirmed: false, noMedsConfirmed: false, noConditionsConfirmed: false, medVerification: {},
         chiefComplaint: "", symptomOnset: "", painLevel: "", painScaleMode: "", painQualities: [], painLocation: "", nonVerbalPain: false,
-        lastAte: "", pregnancyStatus: "", preferredPharmacy: "", interpreterNeeded: false, privateTriageRequested: false,
+        lastAte: "", pregnancyStatus: "", preferredPharmacy: null, interpreterNeeded: false, privateTriageRequested: false,
         pedsAccompaniedBy: "", pedsLastMed: "", pedsLastMedTime: "", pedsHydration: "",
         socialTobacco: "", socialAlcohol: "", socialSubstance: "", socialHousing: "",
         patientReportedFamilyHistory: [], patientReportedAllergies: [], patientReportedMeds: []
@@ -759,12 +758,51 @@
 
     document.getElementById("chief-complaint-input").addEventListener("input", function (e) { currentRecordState.chiefComplaint = e.target.value.trim(); });
     document.getElementById("pain-location-input").addEventListener("input", function (e) { currentRecordState.painLocation = e.target.value.trim(); });
-    function updatePharmacySavedBadge() {
-      document.getElementById("pharmacy-saved-badge").hidden = !currentRecordState.preferredPharmacy;
+    function renderSelectedPharmacy() {
+      var box = document.getElementById("pharmacy-selected-box");
+      box.innerHTML = "";
+      var pharm = currentRecordState.preferredPharmacy;
+      if (!pharm) { box.hidden = true; return; }
+      box.hidden = false;
+      var left = document.createElement("div");
+      var main = document.createElement("span");
+      main.className = "item-main";
+      main.textContent = pharm.display;
+      left.appendChild(main);
+      if (pharm.source === "geolocated") {
+        appendBadgeToElement(left, "Geolocated • Verify", "badge-category");
+      } else {
+        appendBadgeToElement(left, "Patient-Reported • Verify", "badge-patient");
+      }
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "verify-btn no-print";
+      rm.textContent = "Remove";
+      rm.addEventListener("click", function () {
+        currentRecordState.preferredPharmacy = null;
+        renderSelectedPharmacy();
+      });
+      box.appendChild(left);
+      box.appendChild(rm);
     }
-    document.getElementById("pharmacy-input").addEventListener("input", function (e) {
-      currentRecordState.preferredPharmacy = e.target.value.trim();
-      updatePharmacySavedBadge();
+
+    function addManualPharmacy() {
+      var input = document.getElementById("pharmacy-input");
+      var text = input.value.trim();
+      if (!text) return;
+      currentRecordState.preferredPharmacy = {
+        name: text, street: "", city: "", state: "", postalCode: "", phone: "",
+        display: text, source: "manual"
+      };
+      input.value = "";
+      document.getElementById("pharmacy-results").hidden = true;
+      document.getElementById("pharmacy-status").hidden = true;
+      renderSelectedPharmacy();
+    }
+
+    document.getElementById("add-pharmacy-btn").addEventListener("click", addManualPharmacy);
+    document.getElementById("pharmacy-input").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); addManualPharmacy(); }
     });
 
     function haversineMiles(lat1, lon1, lat2, lon2) {
@@ -789,11 +827,11 @@
       var btn = this, statusEl = document.getElementById("pharmacy-status"), resEl = document.getElementById("pharmacy-results");
       resEl.innerHTML = ""; resEl.hidden = true;
       if (!navigator.geolocation) {
-        statusEl.textContent = "Location lookup isn't supported in this browser — please type your pharmacy above.";
+        statusEl.textContent = "Location lookup isn't supported in this browser — please type your pharmacy and tap Add.";
         statusEl.hidden = false; return;
       }
       btn.disabled = true;
-      statusEl.textContent = "Locating nearby pharmacies...";
+      statusEl.textContent = "Locating nearby pharmacies (within 15 miles)...";
       statusEl.hidden = false;
 
       navigator.geolocation.getCurrentPosition(function (pos) {
@@ -806,43 +844,50 @@
             var eLat = el.lat || (el.center && el.center.lat), eLon = el.lon || (el.center && el.center.lon);
             var street = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
             var city = t["addr:city"] || "";
-            var addr = [street, city].filter(Boolean).join(", ");
-            var fullLabel = addr ? (name + " — " + addr) : name;
+            var state = t["addr:state"] || "";
+            var postalCode = t["addr:postcode"] || "";
+            var phone = t.phone || t["contact:phone"] || "";
+            var addrLine = [street, [city, state].filter(Boolean).join(", "), postalCode].filter(Boolean).join(", ");
+            var fullLabel = addrLine ? (name + " — " + addrLine) : name;
             var key = fullLabel.toLowerCase();
             if (seen[key]) return;
             seen[key] = true;
-            list.push({ label: fullLabel, dist: (eLat && eLon) ? haversineMiles(lat, lon, eLat, eLon) : 99 });
+            list.push({
+              name: name, street: street, city: city, state: state, postalCode: postalCode, phone: phone,
+              display: fullLabel, source: "geolocated",
+              dist: (eLat && eLon) ? haversineMiles(lat, lon, eLat, eLon) : 99
+            });
           });
           list.sort(function (a, b) { return a.dist - b.dist; });
           btn.disabled = false;
           if (list.length === 0) {
-            statusEl.textContent = "No pharmacies found within 5 miles — please type your pharmacy above.";
+            statusEl.textContent = "No pharmacies found within 15 miles — please type your pharmacy and tap Add.";
             return;
           }
-          statusEl.textContent = "Tap a nearby pharmacy to select it:";
+          statusEl.textContent = "Tap a nearby pharmacy to add it:";
           resEl.hidden = false;
           list.slice(0, 8).forEach(function (item) {
             var b = document.createElement("button"); b.type = "button"; b.className = "pharmacy-result-btn";
-            var left = document.createElement("span"); left.textContent = item.label;
+            var left = document.createElement("span"); left.textContent = item.display;
             var right = document.createElement("span"); right.className = "pharmacy-dist";
             right.textContent = item.dist < 90 ? (item.dist.toFixed(1) + " mi") : "";
             b.appendChild(left); b.appendChild(right);
             b.addEventListener("click", function () {
-              document.getElementById("pharmacy-input").value = item.label;
-              currentRecordState.preferredPharmacy = item.label;
-              updatePharmacySavedBadge();
+              currentRecordState.preferredPharmacy = item;
+              document.getElementById("pharmacy-input").value = "";
               resEl.hidden = true;
               statusEl.hidden = true;
+              renderSelectedPharmacy();
             });
             resEl.appendChild(b);
           });
         }).catch(function () {
           btn.disabled = false;
-          statusEl.textContent = "Nearby pharmacy server is busy right now — please type your pharmacy above.";
+          statusEl.textContent = "Nearby pharmacy server is busy right now — please type your pharmacy and tap Add.";
         });
       }, function () {
         btn.disabled = false;
-        statusEl.textContent = "Location permission was denied or unavailable — please type your pharmacy above.";
+        statusEl.textContent = "Location permission was denied or unavailable — please type your pharmacy and tap Add.";
       }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
     });
     document.getElementById("peds-med-time-input").addEventListener("input", function (e) { currentRecordState.pedsLastMedTime = e.target.value.trim(); });
@@ -969,7 +1014,6 @@
       renderTriageHighlights();
     });
 
-    document.getElementById("print-summary-btn").addEventListener("click", function () { window.print(); });
 
     document.getElementById("add-allergy-form").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -1825,7 +1869,24 @@
       }
       if (currentRecordState.interpreterNeeded) resources.push(makeObs("interp", "54588-9", "Interpreter needed", { valueBoolean: true }));
       if (currentRecordState.preferredPharmacy) {
-        resources.push({ resourceType: "Organization", id: "checkin-pharmacy-" + ts, meta: ptMeta, type: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/organization-type", code: "prov", display: "Healthcare Provider" }], text: "Preferred Pharmacy" }], name: currentRecordState.preferredPharmacy });
+        var ph = currentRecordState.preferredPharmacy;
+        var orgRes = {
+          resourceType: "Organization", id: "checkin-pharmacy-" + ts, meta: ptMeta,
+          type: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/organization-type", code: "prov", display: "Healthcare Provider" }], text: "Preferred Pharmacy" }],
+          name: ph.name || ph.display
+        };
+        if (ph.street || ph.city || ph.state || ph.postalCode) {
+          var addrObj = { use: "work" };
+          if (ph.street) addrObj.line = [ph.street];
+          if (ph.city) addrObj.city = ph.city;
+          if (ph.state) addrObj.state = ph.state;
+          if (ph.postalCode) addrObj.postalCode = ph.postalCode;
+          orgRes.address = [addrObj];
+        }
+        if (ph.phone) {
+          orgRes.telecom = [{ system: "phone", value: ph.phone, use: "work" }];
+        }
+        resources.push(orgRes);
       }
       if (currentRecordState.pedsAccompaniedBy) resources.push({ resourceType: "Observation", id: "checkin-peds-accomp-" + ts, meta: ptMeta, status: "preliminary", code: { text: "Accompanied by" }, subject: { reference: pRef }, effectiveDateTime: nowIso, performer: [{ reference: pRef }], valueString: currentRecordState.pedsAccompaniedBy });
       if (currentRecordState.pedsLastMed && currentRecordState.pedsLastMed !== "None") {
@@ -1859,7 +1920,7 @@
         if (currentRecordState.lastAte) visitNotes.push("Last Ate/Drank (NPO): " + currentRecordState.lastAte);
         if (currentRecordState.pregnancyStatus) visitNotes.push("Pregnancy Status: " + currentRecordState.pregnancyStatus);
         if (currentRecordState.interpreterNeeded) visitNotes.push("Medical Interpreter Requested");
-        if (currentRecordState.preferredPharmacy) visitNotes.push("Preferred Pharmacy: " + currentRecordState.preferredPharmacy);
+        if (currentRecordState.preferredPharmacy) visitNotes.push("Preferred Pharmacy: " + currentRecordState.preferredPharmacy.display + " (" + (currentRecordState.preferredPharmacy.source === "geolocated" ? "Geolocated - Verify" : "Patient-Reported - Verify") + ")");
         if (currentRecordState.pedsAccompaniedBy) visitNotes.push("Accompanied By: " + currentRecordState.pedsAccompaniedBy);
         if (currentRecordState.pedsLastMed) visitNotes.push("Last Fever/Pain Med PTA: " + currentRecordState.pedsLastMed + (currentRecordState.pedsLastMedTime ? " (" + currentRecordState.pedsLastMedTime + ")" : ""));
         if (currentRecordState.pedsHydration) visitNotes.push("Wet Diapers / Hydration: " + currentRecordState.pedsHydration);
@@ -2003,7 +2064,8 @@
       document.getElementById("chief-complaint-input").value = "";
       document.getElementById("pain-location-input").value = "";
       document.getElementById("pharmacy-input").value = "";
-      document.getElementById("pharmacy-saved-badge").hidden = true;
+      document.getElementById("pharmacy-selected-box").innerHTML = "";
+      document.getElementById("pharmacy-selected-box").hidden = true;
       document.getElementById("pharmacy-status").hidden = true;
       document.getElementById("pharmacy-results").innerHTML = "";
       document.getElementById("pharmacy-results").hidden = true;
@@ -2022,7 +2084,7 @@
       nvBtn.textContent = "Non-verbal / Unable to self-report";
       document.querySelectorAll(".chip-btn").forEach(function (b) { b.classList.remove("active", "active-subtle", "active-low", "active-mid", "active-high"); });
       document.getElementById("record-view").hidden = true; document.getElementById("loading-banner").hidden = true; document.getElementById("page-error").hidden = true;
-      document.getElementById("sign-out-btn").hidden = true; document.getElementById("print-summary-btn").hidden = true;
+      document.getElementById("sign-out-btn").hidden = true;
       document.getElementById("page-title").textContent = "Patient Health Record"; document.title = "Emergency & Urgent Care Health Summary";
       document.getElementById("signed-out-view").hidden = false;
     }
@@ -2039,7 +2101,6 @@
       FHIR.oauth2.ready()
         .then(function (client) {
           document.getElementById("sign-out-btn").hidden = false;
-          document.getElementById("print-summary-btn").hidden = false;
           return client.patient.read().then(function (patient) {
             currentRecordState.patient = patient;
             renderPatientIdentity(patient);
