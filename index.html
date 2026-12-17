@@ -6,6 +6,7 @@
   <title>Emergency &amp; Urgent Care Health Summary</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
       --bg: #f1f5f9; --surface: #ffffff; --text: #0f172a; --muted: #475569; --border: #cbd5e1;
@@ -87,6 +88,18 @@
     .pharmacy-dist { font-size: 0.78rem; color: var(--muted); white-space: nowrap; font-weight: 600; }
     .pharmacy-selected-card { margin-top: 0.45rem; padding: 0.5rem 0.7rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.45rem; }
     .fmh-quick-wrap { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
+    .autocomplete-wrap { position: relative; margin-top: 0.4rem; }
+    .autocomplete-list { display: flex; flex-direction: column; gap: 0.3rem; max-height: 210px; overflow-y: auto; padding: 0.45rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; }
+    .autocomplete-item { text-align: left; border: 1px solid var(--border); background: #ffffff; color: var(--text); border-radius: 6px; padding: 0.4rem 0.65rem; font-size: 0.84rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .autocomplete-item:hover { background: #eff6ff; border-color: var(--accent); }
+    .strength-picker-box { margin-top: 0.45rem; padding: 0.55rem 0.7rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; }
+    .voice-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .voice-btn.listening { background: #fef2f2; border-color: #ef4444; color: #991b1b; animation: pulse-rec 1.2s infinite; }
+    @keyframes pulse-rec { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); } 50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); } }
+    .scanner-panel { margin-top: 0.65rem; padding: 0.75rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
+    .scanner-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+    #med-scanner-reader { width: 100%; max-width: 380px; margin: 0 auto; border-radius: 6px; overflow: hidden; }
+    .scanner-manual-row { display: flex; gap: 0.4rem; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--border); }
 
     .share-options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.5rem 0.85rem; margin: 0.75rem 0 0.25rem 0; padding: 0.75rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
     .share-check-label { display: flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; font-weight: 600; color: var(--text); cursor: pointer; }
@@ -238,8 +251,12 @@
       <section id="complaint-card" class="card span-full" aria-labelledby="complaint-heading">
         <div class="section-header-row">
           <h2 id="complaint-heading">Waiting Room Check-In: Why I'm Here Today</h2>
-          <span class="section-window-tag">Optional — included in SMART Health Link QR</span>
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <button type="button" id="voice-complaint-btn" class="btn btn-sm voice-btn no-print" hidden title="Dictate your symptoms using your microphone">&#127897; Dictate</button>
+            <span class="section-window-tag">Optional — included in SMART Health Link QR</span>
+          </div>
         </div>
+        <div id="voice-status" class="item-meta no-print" style="margin-bottom: 0.35rem;" hidden></div>
         <textarea id="chief-complaint-input" class="complaint-textarea" placeholder="Briefly note your main symptoms or questions for the triage nurse (e.g., 'Sharp chest pain since 8 AM, worse with deep breath')..." aria-label="Why I'm here today"></textarea>
 
         <div class="checkin-grid">
@@ -445,10 +462,12 @@
             <div id="allergies-error" class="banner banner-error" role="alert" hidden></div>
             <div id="allergies-status-box"></div>
             <ul id="allergies-list" class="clinical-list" hidden></ul>
-            <form id="add-allergy-form" class="quick-add-form">
-              <input type="text" id="add-allergy-input" class="quick-add-input" placeholder="+ Add allergy not listed (e.g., Penicillin - hives)" aria-label="Add an allergy not listed" />
+            <form id="add-allergy-form" class="quick-add-form" autocomplete="off">
+              <input type="text" id="add-allergy-input" class="quick-add-input" placeholder="+ Search drug ingredient or type allergy (e.g., Penicillin)" aria-label="Add an allergy not listed" />
               <button type="submit" class="btn btn-sm">Add</button>
             </form>
+            <div id="allergy-ac-status" class="item-meta no-print" style="margin-top: 0.25rem;" hidden></div>
+            <div id="allergy-ac-results" class="autocomplete-list no-print" style="margin-top: 0.3rem;" hidden></div>
           </section>
 
           <section id="conditions-card" class="card" aria-labelledby="conditions-heading">
@@ -483,10 +502,26 @@
             </div>
             <div id="meds-status-box"></div>
             <ul id="meds-list" class="clinical-list" hidden></ul>
-            <form id="add-med-form" class="quick-add-form">
-              <input type="text" id="add-med-input" class="quick-add-input" placeholder="+ Add med, OTC, or supplement (e.g., Ibuprofen 400mg)" aria-label="Add a medication or OTC not listed" />
+            <form id="add-med-form" class="quick-add-form" autocomplete="off">
+              <input type="text" id="add-med-input" class="quick-add-input" placeholder="+ Search Rx/OTC med or scan bottle (e.g., Ibuprofen)" aria-label="Add a medication or OTC not listed" />
               <button type="submit" class="btn btn-sm">Add</button>
+              <button type="button" id="scan-med-btn" class="btn btn-sm no-print" title="Scan an OTC box or pill bottle barcode">Scan</button>
             </form>
+            <div id="med-ac-status" class="item-meta no-print" style="margin-top: 0.25rem;" hidden></div>
+            <div id="med-ac-results" class="autocomplete-list no-print" style="margin-top: 0.3rem;" hidden></div>
+            <div id="med-strength-picker" class="strength-picker-box no-print" hidden></div>
+            <div id="med-scanner-panel" class="scanner-panel no-print" hidden>
+              <div class="scanner-header">
+                <strong style="font-size: 0.86rem;">Scan Medication Barcode (UPC / NDC)</strong>
+                <button type="button" id="close-scanner-btn" class="btn btn-sm">Close</button>
+              </div>
+              <div id="med-scanner-reader"></div>
+              <div id="med-scanner-status" class="item-meta" style="margin-top: 0.4rem;">Point camera at the barcode on an OTC box or pill bottle.</div>
+              <div class="scanner-manual-row">
+                <input type="text" id="manual-ndc-input" class="quick-add-input" placeholder="Or type NDC / UPC digits (e.g., 50580-449-01)" aria-label="Enter NDC or UPC barcode digits" />
+                <button type="button" id="manual-ndc-btn" class="btn btn-sm">Lookup</button>
+              </div>
+            </div>
           </section>
 
           <section id="social-history-card" class="card" aria-labelledby="social-history-heading">
@@ -1015,24 +1050,352 @@
     });
 
 
+    // --- 1. Voice-to-Text Chief Complaint (Web Speech API) ---
+    var speechRec = null, isListeningVoice = false;
+    (function initVoiceDictation() {
+      var SpeechAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var btn = document.getElementById("voice-complaint-btn");
+      var statusEl = document.getElementById("voice-status");
+      if (!SpeechAPI) return;
+      btn.hidden = false;
+      btn.addEventListener("click", function () {
+        if (isListeningVoice && speechRec) {
+          speechRec.stop();
+          return;
+        }
+        try {
+          speechRec = new SpeechAPI();
+          speechRec.lang = "en-US";
+          speechRec.continuous = false;
+          speechRec.interimResults = true;
+          var baseText = document.getElementById("chief-complaint-input").value.trim();
+          isListeningVoice = true;
+          btn.classList.add("listening");
+          btn.innerHTML = "&#9209; Stop";
+          statusEl.textContent = "Listening... speak your symptoms clearly.";
+          statusEl.hidden = false;
+
+          speechRec.onresult = function (evt) {
+            var transcript = "";
+            for (var i = evt.resultIndex; i < evt.results.length; i++) {
+              transcript += evt.results[i][0].transcript;
+            }
+            var combined = (baseText ? baseText + " " : "") + transcript.trim();
+            document.getElementById("chief-complaint-input").value = combined;
+            currentRecordState.chiefComplaint = combined.trim();
+          };
+          speechRec.onerror = function (evt) {
+            statusEl.textContent = evt.error === "not-allowed"
+              ? "Microphone permission denied — please type your symptoms below."
+              : "Voice dictation stopped (" + (evt.error || "unavailable") + ").";
+            statusEl.hidden = false;
+          };
+          speechRec.onend = function () {
+            isListeningVoice = false;
+            btn.classList.remove("listening");
+            btn.innerHTML = "&#127897; Dictate";
+            if (statusEl.textContent.indexOf("Listening") !== -1) statusEl.hidden = true;
+          };
+          speechRec.start();
+        } catch (err) {
+          isListeningVoice = false;
+          statusEl.textContent = "Could not start voice dictation in this browser.";
+          statusEl.hidden = false;
+        }
+      });
+    })();
+
+    // --- 2. Standardized Allergy Ingredient Lookup (NLM Drug Ingredients API) ---
+    var allergyAcTimer = null;
+    function clearAllergyAutocomplete() {
+      document.getElementById("allergy-ac-results").innerHTML = "";
+      document.getElementById("allergy-ac-results").hidden = true;
+      document.getElementById("allergy-ac-status").hidden = true;
+    }
+
+    document.getElementById("add-allergy-input").addEventListener("input", function (e) {
+      var q = e.target.value.trim();
+      clearTimeout(allergyAcTimer);
+      if (q.length < 2) { clearAllergyAutocomplete(); return; }
+      allergyAcTimer = setTimeout(function () {
+        var statusEl = document.getElementById("allergy-ac-status"), resEl = document.getElementById("allergy-ac-results");
+        statusEl.textContent = "Searching NLM RxNorm drug ingredients...";
+        statusEl.hidden = false;
+        fetch("https://clinicaltables.nlm.nih.gov/api/drug_ingredients/v3/search?terms=" + encodeURIComponent(q) + "&df=code,name&maxList=7")
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+          .then(function (data) {
+            resEl.innerHTML = "";
+            var codes = (data && data[1]) || [], rows = (data && data[3]) || [];
+            if (rows.length === 0) {
+              statusEl.textContent = "No RxNorm drug ingredient match — press Add to save as free text.";
+              resEl.hidden = true; return;
+            }
+            statusEl.textContent = "Tap a standardized ingredient (or press Add for free text):";
+            resEl.hidden = false;
+            rows.forEach(function (row, idx) {
+              var code = codes[idx] || row[0] || "", name = row[1] || row[0] || "";
+              if (!name) return;
+              var b = document.createElement("button"); b.type = "button"; b.className = "autocomplete-item";
+              var left = document.createElement("span"); left.textContent = name.charAt(0).toUpperCase() + name.slice(1);
+              var right = document.createElement("span"); right.className = "badge badge-category"; right.textContent = "RxNorm " + code;
+              b.appendChild(left); b.appendChild(right);
+              b.addEventListener("click", function () {
+                currentRecordState.patientReportedAllergies.push({
+                  id: "pt-allergy-" + Date.now(), text: left.textContent, rxcui: String(code), source: "rxnorm"
+                });
+                currentRecordState.allergiesConfirmed = false;
+                document.getElementById("add-allergy-input").value = "";
+                clearAllergyAutocomplete();
+                renderAllergies(currentRecordState.allergies);
+              });
+              resEl.appendChild(b);
+            });
+          })
+          .catch(function () {
+            statusEl.hidden = true;
+            resEl.hidden = true;
+          });
+      }, 260);
+    });
+
     document.getElementById("add-allergy-form").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = document.getElementById("add-allergy-input"), text = input.value.trim();
       if (!text) return;
-      currentRecordState.patientReportedAllergies.push({ id: "pt-allergy-" + Date.now(), text: text });
+      currentRecordState.patientReportedAllergies.push({ id: "pt-allergy-" + Date.now(), text: text, rxcui: "", source: "manual" });
       currentRecordState.allergiesConfirmed = false;
       input.value = "";
+      clearAllergyAutocomplete();
       renderAllergies(currentRecordState.allergies);
+    });
+
+    // --- 3. Coded Medication Autocomplete (NLM RxTerms API) ---
+    var medAcTimer = null;
+    function clearMedAutocomplete() {
+      document.getElementById("med-ac-results").innerHTML = "";
+      document.getElementById("med-ac-results").hidden = true;
+      document.getElementById("med-ac-status").hidden = true;
+      document.getElementById("med-strength-picker").innerHTML = "";
+      document.getElementById("med-strength-picker").hidden = true;
+    }
+
+    function addCodedMedication(text, rxcui, ndc, source) {
+      currentRecordState.patientReportedMeds.push({
+        id: "pt-med-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+        text: text, rxcui: rxcui || "", ndc: ndc || "", source: source || "manual"
+      });
+      currentRecordState.noMedsConfirmed = false;
+      document.getElementById("add-med-input").value = "";
+      clearMedAutocomplete();
+      renderMedications(currentRecordState.medications);
+    }
+
+    document.getElementById("add-med-input").addEventListener("input", function (e) {
+      var q = e.target.value.trim();
+      clearTimeout(medAcTimer);
+      if (q.length < 2) { clearMedAutocomplete(); return; }
+      medAcTimer = setTimeout(function () {
+        var statusEl = document.getElementById("med-ac-status"), resEl = document.getElementById("med-ac-results"), pickerEl = document.getElementById("med-strength-picker");
+        pickerEl.hidden = true; pickerEl.innerHTML = "";
+        statusEl.textContent = "Searching NLM RxTerms medications...";
+        statusEl.hidden = false;
+        fetch("https://clinicaltables.nlm.nih.gov/api/rxterms/v3/search?terms=" + encodeURIComponent(q) + "&ef=STRENGTHS_AND_FORMS,RXCUIS&maxList=7")
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+          .then(function (data) {
+            resEl.innerHTML = "";
+            var names = (data && data[1]) || [];
+            var extra = (data && data[2]) || {};
+            var strengthsList = extra.STRENGTHS_AND_FORMS || [];
+            var rxcuisList = extra.RXCUIS || [];
+            if (names.length === 0) {
+              statusEl.textContent = "No RxTerms match — press Add to save as free text.";
+              resEl.hidden = true; return;
+            }
+            statusEl.textContent = "Tap a medication to choose its strength (or press Add):";
+            resEl.hidden = false;
+            names.forEach(function (drugName, idx) {
+              var strengths = strengthsList[idx] || [];
+              var rxcuis = rxcuisList[idx] || [];
+              var b = document.createElement("button"); b.type = "button"; b.className = "autocomplete-item";
+              var left = document.createElement("span"); left.textContent = drugName;
+              var right = document.createElement("span"); right.className = "item-meta";
+              right.textContent = strengths.length > 0 ? (strengths.length + " strength" + (strengths.length > 1 ? "s" : "")) : "Select";
+              b.appendChild(left); b.appendChild(right);
+              b.addEventListener("click", function () {
+                if (strengths.length === 0) {
+                  addCodedMedication(drugName, "", "", "rxterms");
+                  return;
+                }
+                resEl.hidden = true;
+                statusEl.hidden = true;
+                pickerEl.innerHTML = "";
+                pickerEl.hidden = false;
+                var lbl = document.createElement("div"); lbl.className = "checkin-label";
+                lbl.textContent = "Select strength for " + drugName + ":";
+                pickerEl.appendChild(lbl);
+                var cg = document.createElement("div"); cg.className = "chip-group";
+                strengths.forEach(function (st, sIdx) {
+                  var chip = document.createElement("button"); chip.type = "button"; chip.className = "chip-btn";
+                  chip.textContent = st.trim();
+                  chip.addEventListener("click", function () {
+                    var cleanName = drugName.replace(/\s*\([^)]*\)\s*$/, "");
+                    addCodedMedication(cleanName + " " + st.trim(), String(rxcuis[sIdx] || ""), "", "rxterms");
+                  });
+                  cg.appendChild(chip);
+                });
+                var anyBtn = document.createElement("button"); anyBtn.type = "button"; anyBtn.className = "chip-btn";
+                anyBtn.textContent = "Unsure of strength";
+                anyBtn.addEventListener("click", function () {
+                  addCodedMedication(drugName, "", "", "rxterms");
+                });
+                cg.appendChild(anyBtn);
+                pickerEl.appendChild(cg);
+              });
+              resEl.appendChild(b);
+            });
+          })
+          .catch(function () {
+            statusEl.hidden = true;
+            resEl.hidden = true;
+          });
+      }, 260);
     });
 
     document.getElementById("add-med-form").addEventListener("submit", function (e) {
       e.preventDefault();
       var input = document.getElementById("add-med-input"), text = input.value.trim();
       if (!text) return;
-      currentRecordState.patientReportedMeds.push({ id: "pt-med-" + Date.now(), text: text });
-      currentRecordState.noMedsConfirmed = false;
-      input.value = "";
-      renderMedications(currentRecordState.medications);
+      addCodedMedication(text, "", "", "manual");
+    });
+
+    // --- 4. Medication Barcode Scanner (Camera + OpenFDA NDC API) ---
+    var html5QrScanner = null, isScanningMed = false;
+
+    function stopMedScanner() {
+      var panel = document.getElementById("med-scanner-panel");
+      if (html5QrScanner && isScanningMed) {
+        isScanningMed = false;
+        html5QrScanner.stop().then(function () {
+          try { html5QrScanner.clear(); } catch (e) {}
+        }).catch(function () {});
+      }
+      panel.hidden = true;
+    }
+
+    function buildNdcCandidates(rawCode) {
+      var trimmed = String(rawCode || "").trim();
+      var candidates = [], productCandidates = [];
+      if (/^\d{4,5}-\d{3,4}(-\d{1,2})?$/.test(trimmed)) {
+        candidates.push(trimmed);
+        var parts = trimmed.split("-");
+        if (parts.length >= 2) productCandidates.push(parts[0] + "-" + parts[1]);
+      }
+      var digits = trimmed.replace(/\D/g, "");
+      var ndc10 = "";
+      if (digits.length >= 16 && digits.indexOf("01") === 0) {
+        var gtin14 = digits.slice(2, 16);
+        if (gtin14.indexOf("003") === 0) ndc10 = gtin14.slice(3, 13);
+      } else if (digits.length === 12 && digits.charAt(0) === "3") {
+        ndc10 = digits.slice(1, 11);
+      } else if (digits.length === 11) {
+        if (digits.charAt(0) === "0") candidates.push(digits.slice(1, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(9, 11));
+        if (digits.charAt(5) === "0") candidates.push(digits.slice(0, 5) + "-" + digits.slice(6, 9) + "-" + digits.slice(9, 11));
+        if (digits.charAt(9) === "0") candidates.push(digits.slice(0, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(10, 11));
+        ndc10 = digits.slice(0, 10);
+      } else if (digits.length === 10) {
+        ndc10 = digits;
+      }
+      if (ndc10.length === 10) {
+        var f1 = ndc10.slice(0, 4) + "-" + ndc10.slice(4, 8) + "-" + ndc10.slice(8, 10);
+        var f2 = ndc10.slice(0, 5) + "-" + ndc10.slice(5, 8) + "-" + ndc10.slice(8, 10);
+        var f3 = ndc10.slice(0, 5) + "-" + ndc10.slice(5, 9) + "-" + ndc10.slice(9, 10);
+        [f1, f2, f3].forEach(function (c) { if (candidates.indexOf(c) === -1) candidates.push(c); });
+        [ndc10.slice(0, 4) + "-" + ndc10.slice(4, 8), ndc10.slice(0, 5) + "-" + ndc10.slice(5, 8), ndc10.slice(0, 5) + "-" + ndc10.slice(5, 9)].forEach(function (p) {
+          if (productCandidates.indexOf(p) === -1) productCandidates.push(p);
+        });
+      }
+      return { rawDigits: digits, packageNdcs: candidates, productNdcs: productCandidates };
+    }
+
+    function lookupOpenFdaBarcode(rawCode) {
+      var statusEl = document.getElementById("med-scanner-status");
+      statusEl.textContent = "Looking up barcode " + rawCode + " in OpenFDA NDC Directory...";
+      var parsed = buildNdcCandidates(rawCode);
+      var clauses = [];
+      parsed.packageNdcs.forEach(function (c) { clauses.push('packaging.package_ndc:"' + c + '"'); });
+      parsed.productNdcs.forEach(function (p) { clauses.push('product_ndc:"' + p + '"'); });
+      if (parsed.rawDigits.length >= 10) clauses.push('openfda.upc:"' + parsed.rawDigits + '"');
+      if (clauses.length === 0) {
+        statusEl.textContent = "Could not recognize an NDC or UPC drug barcode from '" + rawCode + "'.";
+        return;
+      }
+      var url = "https://api.fda.gov/drug/ndc.json?search=" + encodeURIComponent(clauses.join(" OR ")) + "&limit=1";
+      fetch(url)
+        .then(function (r) { if (!r.ok) throw new Error("No match in FDA NDC directory"); return r.json(); })
+        .then(function (data) {
+          var item = data && Array.isArray(data.results) && data.results[0];
+          if (!item) throw new Error("No match found");
+          var name = item.brand_name || item.generic_name || "Scanned Medication";
+          var strengths = Array.isArray(item.active_ingredients)
+            ? item.active_ingredients.map(function (ai) { return [ai.name, ai.strength].filter(Boolean).join(" "); }).filter(Boolean).join(" / ")
+            : "";
+          var form = item.dosage_form ? (" (" + item.dosage_form.toLowerCase() + ")") : "";
+          var display = strengths && strengths.toLowerCase().indexOf(name.toLowerCase()) === -1
+            ? (name + " — " + strengths + form)
+            : (name + (strengths ? " " + strengths : "") + form);
+          var ndcCode = (Array.isArray(item.packaging) && item.packaging[0] && item.packaging[0].package_ndc) || item.product_ndc || "";
+          var rxcui = (item.openfda && Array.isArray(item.openfda.rxcui) && item.openfda.rxcui[0]) ? String(item.openfda.rxcui[0]) : "";
+          addCodedMedication(display, rxcui, ndcCode, "openfda");
+          document.getElementById("manual-ndc-input").value = "";
+          stopMedScanner();
+        })
+        .catch(function () {
+          statusEl.textContent = "Barcode '" + rawCode + "' was not found in OpenFDA NDC Directory — try typing the medication name above.";
+        });
+    }
+
+    document.getElementById("scan-med-btn").addEventListener("click", function () {
+      var panel = document.getElementById("med-scanner-panel"), statusEl = document.getElementById("med-scanner-status");
+      if (!panel.hidden) { stopMedScanner(); return; }
+      panel.hidden = false;
+      statusEl.textContent = "Starting camera... point at the barcode on your OTC box or pill bottle.";
+      if (typeof Html5Qrcode !== "function") {
+        statusEl.textContent = "Camera scanner library unavailable — enter the NDC/UPC digits below to look it up.";
+        return;
+      }
+      try {
+        html5QrScanner = new Html5Qrcode("med-scanner-reader");
+        var formats = (typeof Html5QrcodeSupportedFormats !== "undefined")
+          ? [Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.DATA_MATRIX]
+          : undefined;
+        html5QrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 110 }, formatsToSupport: formats },
+          function (decodedText) {
+            if (!isScanningMed) return;
+            isScanningMed = false;
+            html5QrScanner.stop().then(function () { try { html5QrScanner.clear(); } catch (e) {} }).catch(function () {});
+            lookupOpenFdaBarcode(decodedText);
+          },
+          function () {}
+        ).then(function () {
+          isScanningMed = true;
+          statusEl.textContent = "Camera active — hold barcode steady inside the box.";
+        }).catch(function () {
+          statusEl.textContent = "Camera unavailable or permission denied — you can type the NDC/UPC digits below instead.";
+        });
+      } catch (e) {
+        statusEl.textContent = "Camera could not start — enter NDC/UPC digits below instead.";
+      }
+    });
+
+    document.getElementById("close-scanner-btn").addEventListener("click", stopMedScanner);
+    document.getElementById("manual-ndc-btn").addEventListener("click", function () {
+      var val = document.getElementById("manual-ndc-input").value.trim();
+      if (val) lookupOpenFdaBarcode(val);
+    });
+    document.getElementById("manual-ndc-input").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); var v = this.value.trim(); if (v) lookupOpenFdaBarcode(v); }
     });
 
     document.getElementById("add-fmh-form").addEventListener("submit", function (e) {
@@ -1588,6 +1951,8 @@
         var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
         var ns = document.createElement("span"); ns.className = "item-main"; ns.textContent = ptItem.text;
         appendBadgeToElement(ns, "Patient-Reported", "badge-patient");
+        if (ptItem.rxcui) appendBadgeToElement(ns, "RxNorm " + ptItem.rxcui, "badge-category");
+        if (ptItem.ndc) appendBadgeToElement(ns, "NDC " + ptItem.ndc, "badge-normal");
         var rm = document.createElement("button"); rm.type = "button"; rm.className = "verify-btn no-print"; rm.textContent = "Remove";
         rm.addEventListener("click", function () { currentRecordState.patientReportedAllergies = currentRecordState.patientReportedAllergies.filter(function (x) { return x.id !== ptItem.id; }); renderAllergies(currentRecordState.allergies); });
         top.appendChild(ns); top.appendChild(rm); li.appendChild(top); listEl.appendChild(li);
@@ -1642,6 +2007,8 @@
         var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
         var ns = document.createElement("span"); ns.className = "item-main"; ns.textContent = ptItem.text;
         appendBadgeToElement(ns, "Patient-Reported", "badge-patient");
+        if (ptItem.rxcui) appendBadgeToElement(ns, "RxNorm " + ptItem.rxcui, "badge-category");
+        if (ptItem.ndc) appendBadgeToElement(ns, "NDC " + ptItem.ndc, "badge-normal");
         var rm = document.createElement("button"); rm.type = "button"; rm.className = "verify-btn no-print"; rm.textContent = "Remove";
         rm.addEventListener("click", function () { currentRecordState.patientReportedMeds = currentRecordState.patientReportedMeds.filter(function (x) { return x.id !== ptItem.id; }); renderMedications(currentRecordState.medications); });
         top.appendChild(ns); top.appendChild(rm); li.appendChild(top); listEl.appendChild(li);
@@ -1932,7 +2299,11 @@
       }
 
       if (document.getElementById("share-allergies").checked) {
-        var ptAllergies = (currentRecordState.patientReportedAllergies || []).map(function (i) { return { resourceType: "AllergyIntolerance", id: i.id, clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] }, verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] }, code: { text: i.text }, patient: { reference: pRef }, recordedDate: nowIso, note: [{ text: "Patient-reported at check-in" }] }; });
+        var ptAllergies = (currentRecordState.patientReportedAllergies || []).map(function (i) {
+          var codeObj = { text: i.text };
+          if (i.rxcui) codeObj.coding = [{ system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: i.rxcui, display: i.text }];
+          return { resourceType: "AllergyIntolerance", id: i.id, meta: { tag: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATIENT-ENTERED", display: "Patient-Entered at Check-In" }] }, clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", code: "active" }] }, verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "unconfirmed" }] }, code: codeObj, patient: { reference: pRef }, recordedDate: nowIso, note: [{ text: i.rxcui ? "Patient-reported at check-in (standardized via NLM RxNorm)" : "Patient-reported at check-in" }] };
+        });
         var allAllergies = (currentRecordState.allergies || []).concat(ptAllergies);
         var aSec = { title: "Allergies and Intolerances", code: { coding: [{ system: "http://loinc.org", code: "48765-2", display: "Allergies and adverse reactions Document" }] }, entry: toRefs(allAllergies, "AllergyIntolerance") };
         if (currentRecordState.allergiesConfirmed) aSec.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed allergy status at check-in (" + nowIso + ").</div>" };
@@ -1940,7 +2311,15 @@
       }
 
       if (document.getElementById("share-meds").checked) {
-        var ptMeds = (currentRecordState.patientReportedMeds || []).map(function (i) { return { resourceType: "MedicationRequest", id: i.id, status: "active", intent: "order", medicationCodeableConcept: { text: i.text }, subject: { reference: pRef }, authoredOn: nowIso, note: [{ text: "Patient-reported medication/OTC at check-in" }] }; });
+        var ptMeds = (currentRecordState.patientReportedMeds || []).map(function (i) {
+          var medCodings = [];
+          if (i.rxcui) medCodings.push({ system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: i.rxcui, display: i.text });
+          if (i.ndc) medCodings.push({ system: "http://hl7.org/fhir/sid/ndc", code: i.ndc, display: i.text });
+          var medConcept = { text: i.text };
+          if (medCodings.length > 0) medConcept.coding = medCodings;
+          var noteText = i.source === "openfda" ? "Patient-scanned medication barcode at check-in (OpenFDA NDC)" : i.source === "rxterms" ? "Patient-reported medication at check-in (coded via NLM RxTerms)" : "Patient-reported medication/OTC at check-in";
+          return { resourceType: "MedicationRequest", id: i.id, meta: { tag: [{ system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue", code: "PATIENT-ENTERED", display: "Patient-Entered at Check-In" }] }, status: "active", intent: "order", medicationCodeableConcept: medConcept, subject: { reference: pRef }, authoredOn: nowIso, note: [{ text: noteText }] };
+        });
         var annMeds = (currentRecordState.medications || []).map(function (m, idx) {
           var vs = currentRecordState.medVerification[m.id || ("med-" + idx)]; if (!vs) return m;
           var cp = JSON.parse(JSON.stringify(m)); cp.note = Array.isArray(cp.note) ? cp.note : [];
@@ -2059,6 +2438,12 @@
 
     function signOut() {
       try { sessionStorage.clear(); } catch (e) {}
+      if (speechRec && isListeningVoice) { try { speechRec.stop(); } catch (e) {} }
+      stopMedScanner();
+      clearAllergyAutocomplete();
+      clearMedAutocomplete();
+      document.getElementById("voice-status").hidden = true;
+      document.getElementById("manual-ndc-input").value = "";
       showUnmaskedIds = false;
       currentRecordState = createEmptyState();
       document.getElementById("chief-complaint-input").value = "";
