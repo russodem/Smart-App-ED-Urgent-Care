@@ -80,6 +80,12 @@
     .quick-add-form { display: flex; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
     .quick-add-input { flex: 1; min-width: 0; padding: 0.42rem 0.65rem; font-family: inherit; font-size: 0.88rem; color: var(--text); background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; }
     .quick-add-input:focus { outline: 2px solid var(--accent); background: #ffffff; }
+    .pharmacy-row { display: flex; gap: 0.45rem; align-items: stretch; }
+    .pharmacy-results { margin-top: 0.45rem; display: flex; flex-direction: column; gap: 0.35rem; max-height: 210px; overflow-y: auto; padding: 0.45rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; }
+    .pharmacy-result-btn { text-align: left; border: 1px solid var(--border); background: #ffffff; color: var(--text); border-radius: 6px; padding: 0.42rem 0.65rem; font-size: 0.84rem; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+    .pharmacy-result-btn:hover { background: #eff6ff; border-color: var(--accent); }
+    .pharmacy-dist { font-size: 0.78rem; color: var(--muted); white-space: nowrap; font-weight: 600; }
+    .fmh-quick-wrap { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
 
     .share-options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.5rem 0.85rem; margin: 0.75rem 0 0.25rem 0; padding: 0.75rem; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; }
     .share-check-label { display: flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; font-weight: 600; color: var(--text); cursor: pointer; }
@@ -153,6 +159,7 @@
     @media (max-width: 820px) { .dashboard-grid, .dashboard-columns { grid-template-columns: 1fr; } }
     @media (max-width: 560px) {
       body { padding: 0.75rem; }
+      .quick-add-input, .complaint-textarea, .fmh-select { font-size: 16px; }
       table.results-table thead { display: none; }
       table.results-table, table.results-table tbody, table.results-table tr, table.results-table td { display: block; width: 100%; }
       table.results-table tr { padding: 0.65rem 0; border-bottom: 1px solid var(--border); }
@@ -378,8 +385,16 @@
           </div>
 
           <div>
-            <label for="pharmacy-input" class="checkin-label">Preferred Pharmacy</label>
-            <input type="text" id="pharmacy-input" class="quick-add-input" style="width: 100%;" placeholder="Name &amp; street/town (e.g., CVS on Main St)" />
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.35rem; margin-bottom: 0.4rem;">
+              <label for="pharmacy-input" class="checkin-label" style="margin-bottom: 0;">Preferred Pharmacy</label>
+              <span id="pharmacy-saved-badge" class="badge badge-normal" style="margin-left: 0;" hidden>&#10003; Saved</span>
+            </div>
+            <div class="pharmacy-row">
+              <input type="text" id="pharmacy-input" class="quick-add-input" placeholder="Name &amp; street/town (e.g., CVS on Main St)" />
+              <button type="button" id="find-pharmacy-btn" class="btn btn-sm no-print" title="Find nearby pharmacies using your location">Find Nearby</button>
+            </div>
+            <div id="pharmacy-status" class="item-meta no-print" style="margin-top: 0.3rem;" hidden></div>
+            <div id="pharmacy-results" class="pharmacy-results no-print" hidden></div>
           </div>
 
           <div>
@@ -528,23 +543,26 @@
             <div id="family-history-error" class="banner banner-error" role="alert" hidden></div>
             <p id="family-history-empty" class="item-meta">No family medical history documented in this record.</p>
             <ul id="family-history-list" class="clinical-list" hidden></ul>
-            <form id="add-fmh-form" class="quick-add-form" style="flex-wrap: wrap;">
+            <div class="fmh-quick-wrap no-print">
+              <span class="checkin-label">Quick-Add ED-Pertinent History (select relative below, then tap)</span>
+              <div class="chip-group" role="group" aria-label="Common emergency-pertinent family history">
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Heart Attack / Sudden Cardiac Death">+ Heart Attack</button>
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Stroke / Aneurysm">+ Stroke / Aneurysm</button>
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Blood Clots (DVT / PE)">+ Blood Clots (DVT/PE)</button>
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Bleeding / Clotting Disorder">+ Bleeding Disorder</button>
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Severe Anesthesia Reaction (Malignant Hyperthermia)">+ Anesthesia Reaction</button>
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Diabetes">+ Diabetes</button>
+                <button type="button" class="chip-btn fmh-quick-chip" data-value="Asthma">+ Asthma</button>
+              </div>
+            </div>
+            <form id="add-fmh-form" class="quick-add-form" style="flex-wrap: wrap; margin-top: 0.65rem; border-top: none; padding-top: 0;">
               <select id="add-fmh-rel" class="fmh-select" aria-label="Relative">
                 <option value="MTH|Mother">Mother</option>
                 <option value="FTH|Father">Father</option>
                 <option value="SIB|Sibling">Sibling</option>
                 <option value="CHILD|Child">Child</option>
               </select>
-              <input type="text" id="add-fmh-cond" list="ed-fmh-suggestions" class="quick-add-input" placeholder="+ Add ED-pertinent condition (e.g., Heart attack, Clots)" aria-label="Family medical condition" />
-              <datalist id="ed-fmh-suggestions">
-                <option value="Heart Attack / Sudden Cardiac Death"></option>
-                <option value="Stroke / Aneurysm"></option>
-                <option value="Blood Clots (DVT / PE)"></option>
-                <option value="Bleeding / Clotting Disorder"></option>
-                <option value="Severe Anesthesia Reaction (Malignant Hyperthermia)"></option>
-                <option value="Diabetes"></option>
-                <option value="Asthma"></option>
-              </datalist>
+              <input type="text" id="add-fmh-cond" class="quick-add-input" placeholder="+ Or type another condition..." aria-label="Family medical condition" />
               <button type="submit" class="btn btn-sm">Add</button>
             </form>
           </section>
@@ -741,7 +759,92 @@
 
     document.getElementById("chief-complaint-input").addEventListener("input", function (e) { currentRecordState.chiefComplaint = e.target.value.trim(); });
     document.getElementById("pain-location-input").addEventListener("input", function (e) { currentRecordState.painLocation = e.target.value.trim(); });
-    document.getElementById("pharmacy-input").addEventListener("input", function (e) { currentRecordState.preferredPharmacy = e.target.value.trim(); });
+    function updatePharmacySavedBadge() {
+      document.getElementById("pharmacy-saved-badge").hidden = !currentRecordState.preferredPharmacy;
+    }
+    document.getElementById("pharmacy-input").addEventListener("input", function (e) {
+      currentRecordState.preferredPharmacy = e.target.value.trim();
+      updatePharmacySavedBadge();
+    });
+
+    function haversineMiles(lat1, lon1, lat2, lon2) {
+      var R = 3958.8, toRad = function (d) { return d * Math.PI / 180; };
+      var dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function queryOverpassPharmacies(lat, lon) {
+      var q = "[out:json][timeout:12];(node[\"amenity\"=\"pharmacy\"](around:8000," + lat + "," + lon + ");way[\"amenity\"=\"pharmacy\"](around:8000," + lat + "," + lon + "););out center 25;";
+      var encoded = encodeURIComponent(q);
+      var endpoints = [
+        "https://overpass-api.de/api/interpreter?data=" + encoded,
+        "https://overpass.private.coffee/api/interpreter?data=" + encoded
+      ];
+      return fetch(endpoints[0]).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .catch(function () { return fetch(endpoints[1]).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); });
+    }
+
+    document.getElementById("find-pharmacy-btn").addEventListener("click", function () {
+      var btn = this, statusEl = document.getElementById("pharmacy-status"), resEl = document.getElementById("pharmacy-results");
+      resEl.innerHTML = ""; resEl.hidden = true;
+      if (!navigator.geolocation) {
+        statusEl.textContent = "Location lookup isn't supported in this browser — please type your pharmacy above.";
+        statusEl.hidden = false; return;
+      }
+      btn.disabled = true;
+      statusEl.textContent = "Locating nearby pharmacies...";
+      statusEl.hidden = false;
+
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude, lon = pos.coords.longitude;
+        queryOverpassPharmacies(lat, lon).then(function (data) {
+          var seen = {}, list = [];
+          ((data && data.elements) || []).forEach(function (el) {
+            var t = el.tags || {}, name = t.name || t.brand || "";
+            if (!name) return;
+            var eLat = el.lat || (el.center && el.center.lat), eLon = el.lon || (el.center && el.center.lon);
+            var street = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+            var city = t["addr:city"] || "";
+            var addr = [street, city].filter(Boolean).join(", ");
+            var fullLabel = addr ? (name + " — " + addr) : name;
+            var key = fullLabel.toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            list.push({ label: fullLabel, dist: (eLat && eLon) ? haversineMiles(lat, lon, eLat, eLon) : 99 });
+          });
+          list.sort(function (a, b) { return a.dist - b.dist; });
+          btn.disabled = false;
+          if (list.length === 0) {
+            statusEl.textContent = "No pharmacies found within 5 miles — please type your pharmacy above.";
+            return;
+          }
+          statusEl.textContent = "Tap a nearby pharmacy to select it:";
+          resEl.hidden = false;
+          list.slice(0, 8).forEach(function (item) {
+            var b = document.createElement("button"); b.type = "button"; b.className = "pharmacy-result-btn";
+            var left = document.createElement("span"); left.textContent = item.label;
+            var right = document.createElement("span"); right.className = "pharmacy-dist";
+            right.textContent = item.dist < 90 ? (item.dist.toFixed(1) + " mi") : "";
+            b.appendChild(left); b.appendChild(right);
+            b.addEventListener("click", function () {
+              document.getElementById("pharmacy-input").value = item.label;
+              currentRecordState.preferredPharmacy = item.label;
+              updatePharmacySavedBadge();
+              resEl.hidden = true;
+              statusEl.hidden = true;
+            });
+            resEl.appendChild(b);
+          });
+        }).catch(function () {
+          btn.disabled = false;
+          statusEl.textContent = "Nearby pharmacy server is busy right now — please type your pharmacy above.";
+        });
+      }, function () {
+        btn.disabled = false;
+        statusEl.textContent = "Location permission was denied or unavailable — please type your pharmacy above.";
+      }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+    });
     document.getElementById("peds-med-time-input").addEventListener("input", function (e) { currentRecordState.pedsLastMedTime = e.target.value.trim(); });
 
     document.getElementById("toggle-mask-btn").addEventListener("click", function () {
@@ -896,6 +999,15 @@
       currentRecordState.patientReportedFamilyHistory.push({ id: "pt-fmh-" + Date.now(), relCode: relParts[0], relDisplay: relParts[1], condition: condText });
       condInput.value = "";
       renderFamilyHistory(currentRecordState.familyHistory);
+    });
+
+    document.querySelectorAll(".fmh-quick-chip").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var relParts = document.getElementById("add-fmh-rel").value.split("|");
+        var condText = btn.getAttribute("data-value");
+        currentRecordState.patientReportedFamilyHistory.push({ id: "pt-fmh-" + Date.now() + "-" + Math.floor(Math.random() * 1000), relCode: relParts[0], relDisplay: relParts[1], condition: condText });
+        renderFamilyHistory(currentRecordState.familyHistory);
+      });
     });
 
     function getTwoYearsAgoCutoff() { var d = new Date(); d.setFullYear(d.getFullYear() - 2); return d.getTime(); }
@@ -1891,6 +2003,10 @@
       document.getElementById("chief-complaint-input").value = "";
       document.getElementById("pain-location-input").value = "";
       document.getElementById("pharmacy-input").value = "";
+      document.getElementById("pharmacy-saved-badge").hidden = true;
+      document.getElementById("pharmacy-status").hidden = true;
+      document.getElementById("pharmacy-results").innerHTML = "";
+      document.getElementById("pharmacy-results").hidden = true;
       document.getElementById("peds-med-time-input").value = "";
       document.getElementById("peds-med-time-input").hidden = true;
       document.getElementById("pain-details-panel").hidden = true;
