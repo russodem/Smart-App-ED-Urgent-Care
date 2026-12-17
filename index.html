@@ -775,7 +775,7 @@
     }
 
     function queryOverpassPharmacies(lat, lon) {
-      var q = "[out:json][timeout:12];(node[\"amenity\"=\"pharmacy\"](around:8000," + lat + "," + lon + ");way[\"amenity\"=\"pharmacy\"](around:8000," + lat + "," + lon + "););out center 25;";
+      var q = "[out:json][timeout:12];(node[\"amenity\"=\"pharmacy\"](around:24000," + lat + "," + lon + ");way[\"amenity\"=\"pharmacy\"](around:24000," + lat + "," + lon + "););out center 25;";
       var encoded = encodeURIComponent(q);
       var endpoints = [
         "https://overpass-api.de/api/interpreter?data=" + encoded,
