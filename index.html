@@ -43,11 +43,11 @@
     .section-window-tag { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 
     .deceased-banner { background: var(--deceased-bg); color: var(--deceased-text); border: 1px solid var(--deceased-border); border-radius: 10px; padding: 0.9rem 1.15rem; font-weight: 600; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
-    .triage-banner { background: var(--high-bg); border: 1px solid var(--high-border); border-left: 6px solid #dc2626; border-radius: 10px; padding: 0.95rem 1.15rem; color: var(--high-text); }
-    .triage-banner-title { font-size: 0.84rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.4rem 0; color: #7f1d1d; }
+    .triage-banner { background: #f0f6ff; border: 1px solid #bfdbfe; border-left: 6px solid #2563eb; border-radius: 10px; padding: 0.95rem 1.15rem; color: #1e3a8a; }
+    .triage-banner-title { font-size: 0.84rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.4rem 0; color: #1e40af; }
     .triage-flags-list { margin: 0; padding-left: 1.2rem; font-size: 0.93rem; font-weight: 600; }
     .triage-flags-list li { margin-bottom: 0.2rem; }
-    .triage-flags-list li:last-child { margin-bottom: 0; }
+    .triage-flags-list li:last-child { margin-bottom: 0; }}
 
     .btn { display: inline-block; padding: 0.5rem 0.9rem; font-size: 0.9rem; font-weight: 600; text-decoration: none; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
     .btn-sm { padding: 0.25rem 0.6rem; font-size: 0.8rem; }
@@ -217,7 +217,7 @@
       </div>
 
       <section id="triage-banner" class="triage-banner span-full" aria-labelledby="triage-heading" hidden>
-        <h2 id="triage-heading" class="triage-banner-title">Triage Highlights &amp; Clinical Alerts</h2>
+        <h2 id="triage-heading" class="triage-banner-title">Highlighted for Your Care Team &amp; </h2>
         <ul id="triage-flags-list" class="triage-flags-list"></ul>
       </section>
 
@@ -1632,7 +1632,7 @@
       if (k === "respRate") return v < 12 ? { label: "Low", level: "warn" } : v > 20 ? { label: "High", level: "high" } : { label: "Normal", level: "normal" };
       if (k === "temperature") return u.indexOf("f") !== -1 ? (v < 97 ? { label: "Low", level: "warn" } : v >= 100.4 ? { label: "Fever", level: "high" } : { label: "Normal", level: "normal" }) : (v < 36.1 ? { label: "Low", level: "warn" } : v >= 38 ? { label: "Fever", level: "high" } : { label: "Normal", level: "normal" });
       if (k === "spo2") return v < 95 ? { label: "Low", level: "high" } : { label: "Normal", level: "normal" };
-      if (k === "bmi") return v < 18.5 ? { label: "Underweight", level: "warn" } : v < 25 ? { label: "Normal", level: "normal" } : v < 30 ? { label: "Overweight", level: "warn" } : { label: "Obesity", level: "high" };
+      if (k === "bmi") return null;
       if (k === "hdl") return v < 40 ? { label: "Low HDL", level: "warn" } : { label: "Normal", level: "normal" };
       if (k === "ldl") return v >= 160 ? { label: "High", level: "high" } : v >= 100 ? { label: "Borderline", level: "warn" } : { label: "Optimal", level: "normal" };
       return null;
