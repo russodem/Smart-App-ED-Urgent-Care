@@ -1331,6 +1331,11 @@
         statusEl.textContent = "Could not recognize an NDC or UPC drug barcode from '" + rawCode + "'.";
         return;
       }
+   var trimmedRaw = String(rawCode || "").trim();
+      if (trimmedRaw.indexOf("-") !== -1) {
+        clauses.push('product_ndc:"' + trimmedRaw + '"');
+        clauses.push('packaging.package_ndc:"' + trimmedRaw + '"');
+      }
       var url = "https://api.fda.gov/drug/ndc.json?search=" + encodeURIComponent(clauses.join(" OR ")) + "&limit=1";
       fetch(url)
         .then(function (r) { if (!r.ok) throw new Error("No match in FDA NDC directory"); return r.json(); })
