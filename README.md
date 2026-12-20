@@ -104,8 +104,8 @@ A patient-facing SMART on FHIR R4 web app that helps Emergency Department and Ur
 - **Limitations:**
   - Read-only against the FHIR server (patient-entered check-in updates are packaged into the SMART Health Link IPS bundle rather than written back to the EHR).
   - Uses the public SHL demonstration server (`api.vaxx.link`) without a passcode; a production deployment would host encrypted payloads on a HIPAA-compliant server with optional passcode protection and configurable expiration.
-  - Desktop barcode scanning: Fixed-focus laptop webcams and glare can make thin 1D strips harder to read than mobile rear cameras; the scanner automatically falls back to zxing-wasm on a cropped horizontal strip and keeps manual NDC/UPC entry directly beneath the preview.
   - Plain-language medication/condition notes cover common high-frequency items and are not an exhaustive drug reference.
+  - **Desktop barcode scanning:** Fixed-focus laptop webcams and glare can make thin 1D strips harder to read than mobile rear cameras; the scanner automatically falls back to `zxing-wasm` on a cropped horizontal strip and keeps manual NDC/UPC entry directly beneath the preview.
 
 ---
 
@@ -173,6 +173,8 @@ sequenceDiagram
     App->>App: Build SHL payload { url, key, v: 1, label } (key stays in # fragment)
     App-->>Patient: Viewer link, scannable QR code & IPS JSON preview
     Patient->>App: Click Sign out (wipes sessionStorage)
+```
+
 *Client-side barcode decoding (`BarcodeDetector` / `zxing-wasm` fallback) and OpenFDA NDC lookup run locally during check-in before IPS bundle assembly.*
 
 ## Publishing your own copy
