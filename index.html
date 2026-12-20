@@ -1171,7 +1171,7 @@
       renderAllergies(currentRecordState.allergies);
     });
 
-    // --- 3. Coded Medication Autocomplete (NLM RxTerms API + OpenFDA Fallback) ---
+    // --- 3. Coded Medication Autocomplete (NLM RxTerms API + OpenFDA NDC/Name Lookup) ---
     var medAcTimer = null;
     function clearMedAutocomplete() {
       document.getElementById("med-ac-results").innerHTML = "";
@@ -1192,6 +1192,174 @@
       renderMedications(currentRecordState.medications);
     }
 
+    function formatOpenFdaItem(item) {
+      var name = item.brand_name || item.generic_name || "Scanned Medication";
+      var strengths = Array.isArray(item.active_ingredients)
+        ? item.active_ingredients.map(function (ai) { return [ai.name, ai.strength].filter(Boolean).join(" "); }).filter(Boolean).join(" / ")
+        : "";
+      var form = item.dosage_form ? (" (" + item.dosage_form.toLowerCase() + ")") : "";
+      var display = strengths && strengths.toLowerCase().indexOf(name.toLowerCase()) === -1
+        ? (name + " — " + strengths + form)
+        : (name + (strengths ? " " + strengths : "") + form);
+      var ndcCode = (Array.isArray(item.packaging) && item.packaging[0] && item.packaging[0].package_ndc) || item.product_ndc || "";
+      var rxcui = (item.openfda && Array.isArray(item.openfda.rxcui) && item.openfda.rxcui[0]) ? String(item.openfda.rxcui[0]) : "";
+      return { display: display, ndcCode: ndcCode, rxcui: rxcui };
+    }
+
+    function isLikelyNdcQuery(str) {
+      var trimmed = String(str || "").trim();
+      var digits = trimmed.replace(/\D/g, "");
+      return /^[\d-\s]+$/.test(trimmed) && digits.length >= 7;
+    }
+
+    function buildNdcCandidates(rawCode) {
+      var trimmed = String(rawCode || "").trim();
+      var candidates = [], productCandidates = [];
+      function pushUnique(arr, val) { if (val && arr.indexOf(val) === -1) arr.push(val); }
+
+      if (/^\d{4,5}-\d{3,4}(-\d{1,2})?$/.test(trimmed)) {
+        var parts = trimmed.split("-");
+        if (parts.length === 3) {
+          pushUnique(candidates, trimmed);
+          pushUnique(productCandidates, parts[0] + "-" + parts[1]);
+          // Also handle 11-digit hyphenated billing NDCs (5-4-2 with a padded leading 0)
+          if (parts[0].length === 5 && parts[0].charAt(0) === "0") {
+            pushUnique(candidates, parts[0].slice(1) + "-" + parts[1] + "-" + parts[2]);
+            pushUnique(productCandidates, parts[0].slice(1) + "-" + parts[1]);
+          }
+          if (parts[1].length === 4 && parts[1].charAt(0) === "0") {
+            pushUnique(candidates, parts[0] + "-" + parts[1].slice(1) + "-" + parts[2]);
+            pushUnique(productCandidates, parts[0] + "-" + parts[1].slice(1));
+          }
+          if (parts[2].length === 2 && parts[2].charAt(0) === "0") {
+            pushUnique(candidates, parts[0] + "-" + parts[1] + "-" + parts[2].slice(1));
+          }
+        } else if (parts.length === 2) {
+          pushUnique(productCandidates, trimmed);
+          pushUnique(candidates, trimmed);
+          if (parts[0].length === 5 && parts[0].charAt(0) === "0") {
+            pushUnique(productCandidates, parts[0].slice(1) + "-" + parts[1]);
+          }
+          if (parts[1].length === 4 && parts[1].charAt(0) === "0") {
+            pushUnique(productCandidates, parts[0] + "-" + parts[1].slice(1));
+          }
+        }
+      }
+
+      var digits = trimmed.replace(/\D/g, "");
+      var ndc10 = "";
+      if (digits.length >= 16 && digits.indexOf("01") === 0) {
+        var gtin14 = digits.slice(2, 16);
+        if (gtin14.indexOf("003") === 0) ndc10 = gtin14.slice(3, 13);
+      } else if (digits.length === 12 && digits.charAt(0) === "3") {
+        ndc10 = digits.slice(1, 11);
+      } else if (digits.length === 11) {
+        if (digits.charAt(0) === "0") {
+          pushUnique(candidates, digits.slice(1, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(9, 11));
+          pushUnique(productCandidates, digits.slice(1, 5) + "-" + digits.slice(5, 9));
+        }
+        if (digits.charAt(5) === "0") {
+          pushUnique(candidates, digits.slice(0, 5) + "-" + digits.slice(6, 9) + "-" + digits.slice(9, 11));
+          pushUnique(productCandidates, digits.slice(0, 5) + "-" + digits.slice(6, 9));
+        }
+        if (digits.charAt(9) === "0") {
+          pushUnique(candidates, digits.slice(0, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(10, 11));
+          pushUnique(productCandidates, digits.slice(0, 5) + "-" + digits.slice(5, 9));
+        }
+        ndc10 = digits.slice(0, 10);
+      } else if (digits.length === 10) {
+        ndc10 = digits;
+      } else if (digits.length === 9) {
+        pushUnique(productCandidates, digits.slice(0, 5) + "-" + digits.slice(5, 9));
+        if (digits.charAt(0) === "0") pushUnique(productCandidates, digits.slice(1, 5) + "-" + digits.slice(5, 9));
+      } else if (digits.length === 8) {
+        pushUnique(productCandidates, digits.slice(0, 4) + "-" + digits.slice(4, 8));
+        pushUnique(productCandidates, digits.slice(0, 5) + "-" + digits.slice(5, 8));
+      }
+
+      if (ndc10.length === 10) {
+        pushUnique(candidates, ndc10.slice(0, 4) + "-" + ndc10.slice(4, 8) + "-" + ndc10.slice(8, 10));
+        pushUnique(candidates, ndc10.slice(0, 5) + "-" + ndc10.slice(5, 8) + "-" + ndc10.slice(8, 10));
+        pushUnique(candidates, ndc10.slice(0, 5) + "-" + ndc10.slice(5, 9) + "-" + ndc10.slice(9, 10));
+        pushUnique(productCandidates, ndc10.slice(0, 4) + "-" + ndc10.slice(4, 8));
+        pushUnique(productCandidates, ndc10.slice(0, 5) + "-" + ndc10.slice(5, 8));
+        pushUnique(productCandidates, ndc10.slice(0, 5) + "-" + ndc10.slice(5, 9));
+      }
+      return { rawDigits: digits, packageNdcs: candidates, productNdcs: productCandidates };
+    }
+
+    function buildOpenFdaNdcUrl(rawCode, limit) {
+      var parsed = buildNdcCandidates(rawCode);
+      var clauses = [];
+      function addClause(field, val) {
+        var clean = String(val || "").replace(/[^0-9A-Za-z-]/g, "");
+        if (!clean) return;
+        var c = field + ':%22' + clean + '%22';
+        if (clauses.indexOf(c) === -1) clauses.push(c);
+      }
+      parsed.productNdcs.forEach(function (p) { addClause("product_ndc", p); });
+      parsed.packageNdcs.forEach(function (c) { addClause("packaging.package_ndc", c); });
+      if (parsed.rawDigits.length >= 10) addClause("openfda.upc", parsed.rawDigits);
+      var trimmedRaw = String(rawCode || "").trim();
+      if (trimmedRaw.indexOf("-") !== -1) {
+        addClause("product_ndc", trimmedRaw);
+        addClause("packaging.package_ndc", trimmedRaw);
+      }
+      if (clauses.length === 0) return "";
+      return "https://api.fda.gov/drug/ndc.json?search=" + clauses.join("+OR+") + "&limit=" + (limit || 1);
+    }
+
+    function searchOpenFdaForMedBox(q, isNdc, statusEl, resEl) {
+      var url = "";
+      if (isNdc) {
+        url = buildOpenFdaNdcUrl(q, 5);
+        statusEl.textContent = "Searching OpenFDA NDC Directory for " + q + "...";
+      } else {
+        var safeQ = q.replace(/[^a-zA-Z0-9\s-]/g, "").trim();
+        if (!safeQ) {
+          statusEl.textContent = "No match found — press Add to save as free text.";
+          resEl.hidden = true; return;
+        }
+        var enc = encodeURIComponent(safeQ);
+        url = "https://api.fda.gov/drug/ndc.json?search=brand_name:" + enc + "*+OR+generic_name:" + enc + "*&limit=7";
+        statusEl.textContent = "Checking OpenFDA NDC Directory...";
+      }
+      if (!url) {
+        statusEl.textContent = "Could not recognize NDC '" + q + "' — try format like 0002-2340 or 50580-449-01.";
+        resEl.hidden = true; return;
+      }
+      fetch(url)
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (data) {
+          resEl.innerHTML = "";
+          var results = (data && data.results) || [];
+          if (results.length === 0) {
+            statusEl.textContent = "No OpenFDA NDC match — press Add to save as free text.";
+            resEl.hidden = true; return;
+          }
+          statusEl.textContent = "Tap a medication (via OpenFDA NDC) or press Add:";
+          resEl.hidden = false;
+          results.forEach(function (item) {
+            var formatted = formatOpenFdaItem(item);
+            var b = document.createElement("button"); b.type = "button"; b.className = "autocomplete-item";
+            var left = document.createElement("span"); left.textContent = formatted.display;
+            var right = document.createElement("span"); right.className = "badge badge-normal";
+            right.textContent = formatted.ndcCode ? ("NDC " + formatted.ndcCode) : "OpenFDA";
+            b.appendChild(left); b.appendChild(right);
+            b.addEventListener("click", function () {
+              addCodedMedication(formatted.display, formatted.rxcui, formatted.ndcCode, "openfda");
+            });
+            resEl.appendChild(b);
+          });
+        })
+        .catch(function () {
+          statusEl.textContent = isNdc
+            ? ("NDC '" + q + "' was not found in OpenFDA NDC Directory — try typing the drug name.")
+            : "No match found — press Add to save as free text.";
+          resEl.hidden = true;
+        });
+    }
+
     document.getElementById("add-med-input").addEventListener("input", function (e) {
       var q = e.target.value.trim();
       clearTimeout(medAcTimer);
@@ -1199,8 +1367,15 @@
       medAcTimer = setTimeout(function () {
         var statusEl = document.getElementById("med-ac-status"), resEl = document.getElementById("med-ac-results"), pickerEl = document.getElementById("med-strength-picker");
         pickerEl.hidden = true; pickerEl.innerHTML = "";
-        statusEl.textContent = "Searching NLM RxTerms medications...";
         statusEl.hidden = false;
+
+        // If user typed an NDC/UPC number in the main medication box, query OpenFDA NDC directly
+        if (isLikelyNdcQuery(q)) {
+          searchOpenFdaForMedBox(q, true, statusEl, resEl);
+          return;
+        }
+
+        statusEl.textContent = "Searching NLM RxTerms medications...";
         fetch("https://clinicaltables.nlm.nih.gov/api/rxterms/v3/search?terms=" + encodeURIComponent(q) + "&ef=STRENGTHS_AND_FORMS,RXCUIS&maxList=7")
           .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
           .then(function (data) {
@@ -1210,8 +1385,9 @@
             var strengthsList = extra.STRENGTHS_AND_FORMS || [];
             var rxcuisList = extra.RXCUIS || [];
             if (names.length === 0) {
-              statusEl.textContent = "No RxTerms match — press Add to save as free text.";
-              resEl.hidden = true; return;
+              // Fall back to OpenFDA if RxTerms has no match (e.g., newer brand names or OTCs)
+              searchOpenFdaForMedBox(q, false, statusEl, resEl);
+              return;
             }
             statusEl.textContent = "Tap a medication to choose its strength (or press Add):";
             resEl.hidden = false;
@@ -1257,42 +1433,7 @@
             });
           })
           .catch(function () {
-            statusEl.textContent = "NLM RxTerms unavailable — checking OpenFDA...";
-            var safeQ = q.replace(/[^a-zA-Z0-9\s-]/g, "").trim();
-            if (!safeQ) {
-              statusEl.textContent = "Medication lookup servers are busy — press Add to save as free text.";
-              resEl.hidden = true;
-              return;
-            }
-            var fdaSearch = 'brand_name:' + safeQ + '* OR generic_name:' + safeQ + '*';
-            fetch("https://api.fda.gov/drug/ndc.json?search=" + encodeURIComponent(fdaSearch) + "&limit=7")
-              .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-              .then(function (data) {
-                resEl.innerHTML = "";
-                var results = (data && data.results) || [];
-                if (results.length === 0) {
-                  statusEl.textContent = "No match found — press Add to save as free text.";
-                  resEl.hidden = true; return;
-                }
-                statusEl.textContent = "Tap a medication (via OpenFDA) or press Add:";
-                resEl.hidden = false;
-                results.forEach(function (item) {
-                  var name = item.brand_name || item.generic_name || "";
-                  if (!name) return;
-                  var ndcCode = (Array.isArray(item.packaging) && item.packaging[0] && item.packaging[0].package_ndc) || item.product_ndc || "";
-                  var rxcui = (item.openfda && Array.isArray(item.openfda.rxcui) && item.openfda.rxcui[0]) ? String(item.openfda.rxcui[0]) : "";
-                  var b = document.createElement("button"); b.type = "button"; b.className = "autocomplete-item";
-                  var left = document.createElement("span"); left.textContent = name;
-                  var right = document.createElement("span"); right.className = "badge badge-normal"; right.textContent = ndcCode ? ("NDC " + ndcCode) : "OpenFDA";
-                  b.appendChild(left); b.appendChild(right);
-                  b.addEventListener("click", function () { addCodedMedication(name, rxcui, ndcCode, "openfda"); });
-                  resEl.appendChild(b);
-                });
-              })
-              .catch(function () {
-                statusEl.textContent = "Medication lookup servers are busy — press Add to save as free text.";
-                resEl.hidden = true;
-              });
+            searchOpenFdaForMedBox(q, false, statusEl, resEl);
           });
       }, 260);
     });
@@ -1318,75 +1459,21 @@
       panel.hidden = true;
     }
 
-    function buildNdcCandidates(rawCode) {
-      var trimmed = String(rawCode || "").trim();
-      var candidates = [], productCandidates = [];
-      if (/^\d{4,5}-\d{3,4}(-\d{1,2})?$/.test(trimmed)) {
-        candidates.push(trimmed);
-        var parts = trimmed.split("-");
-        if (parts.length >= 2) productCandidates.push(parts[0] + "-" + parts[1]);
-      }
-      var digits = trimmed.replace(/\D/g, "");
-      var ndc10 = "";
-      if (digits.length >= 16 && digits.indexOf("01") === 0) {
-        var gtin14 = digits.slice(2, 16);
-        if (gtin14.indexOf("003") === 0) ndc10 = gtin14.slice(3, 13);
-      } else if (digits.length === 12 && digits.charAt(0) === "3") {
-        ndc10 = digits.slice(1, 11);
-      } else if (digits.length === 11) {
-        if (digits.charAt(0) === "0") candidates.push(digits.slice(1, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(9, 11));
-        if (digits.charAt(5) === "0") candidates.push(digits.slice(0, 5) + "-" + digits.slice(6, 9) + "-" + digits.slice(9, 11));
-        if (digits.charAt(9) === "0") candidates.push(digits.slice(0, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(10, 11));
-        ndc10 = digits.slice(0, 10);
-      } else if (digits.length === 10) {
-        ndc10 = digits;
-      }
-      if (ndc10.length === 10) {
-        var f1 = ndc10.slice(0, 4) + "-" + ndc10.slice(4, 8) + "-" + ndc10.slice(8, 10);
-        var f2 = ndc10.slice(0, 5) + "-" + ndc10.slice(5, 8) + "-" + ndc10.slice(8, 10);
-        var f3 = ndc10.slice(0, 5) + "-" + ndc10.slice(5, 9) + "-" + ndc10.slice(9, 10);
-        [f1, f2, f3].forEach(function (c) { if (candidates.indexOf(c) === -1) candidates.push(c); });
-        [ndc10.slice(0, 4) + "-" + ndc10.slice(4, 8), ndc10.slice(0, 5) + "-" + ndc10.slice(5, 8), ndc10.slice(0, 5) + "-" + ndc10.slice(5, 9)].forEach(function (p) {
-          if (productCandidates.indexOf(p) === -1) productCandidates.push(p);
-        });
-      }
-      return { rawDigits: digits, packageNdcs: candidates, productNdcs: productCandidates };
-    }
-
     function lookupOpenFdaBarcode(rawCode) {
       var statusEl = document.getElementById("med-scanner-status");
       statusEl.textContent = "Looking up barcode " + rawCode + " in OpenFDA NDC Directory...";
-      var parsed = buildNdcCandidates(rawCode);
-      var clauses = [];
-      parsed.packageNdcs.forEach(function (c) { clauses.push('packaging.package_ndc:"' + c + '"'); });
-      parsed.productNdcs.forEach(function (p) { clauses.push('product_ndc:"' + p + '"'); });
-      if (parsed.rawDigits.length >= 10) clauses.push('openfda.upc:"' + parsed.rawDigits + '"');
-      if (clauses.length === 0) {
+      var url = buildOpenFdaNdcUrl(rawCode, 1);
+      if (!url) {
         statusEl.textContent = "Could not recognize an NDC or UPC drug barcode from '" + rawCode + "'.";
         return;
       }
-      var trimmedRaw = String(rawCode || "").trim();
-      if (trimmedRaw.indexOf("-") !== -1) {
-        clauses.push('product_ndc:"' + trimmedRaw + '"');
-        clauses.push('packaging.package_ndc:"' + trimmedRaw + '"');
-      }
-      var url = "https://api.fda.gov/drug/ndc.json?search=" + encodeURIComponent(clauses.join(" OR ")) + "&limit=1";
       fetch(url)
         .then(function (r) { if (!r.ok) throw new Error("No match in FDA NDC directory"); return r.json(); })
         .then(function (data) {
           var item = data && Array.isArray(data.results) && data.results[0];
           if (!item) throw new Error("No match found");
-          var name = item.brand_name || item.generic_name || "Scanned Medication";
-          var strengths = Array.isArray(item.active_ingredients)
-            ? item.active_ingredients.map(function (ai) { return [ai.name, ai.strength].filter(Boolean).join(" "); }).filter(Boolean).join(" / ")
-            : "";
-          var form = item.dosage_form ? (" (" + item.dosage_form.toLowerCase() + ")") : "";
-          var display = strengths && strengths.toLowerCase().indexOf(name.toLowerCase()) === -1
-            ? (name + " — " + strengths + form)
-            : (name + (strengths ? " " + strengths : "") + form);
-          var ndcCode = (Array.isArray(item.packaging) && item.packaging[0] && item.packaging[0].package_ndc) || item.product_ndc || "";
-          var rxcui = (item.openfda && Array.isArray(item.openfda.rxcui) && item.openfda.rxcui[0]) ? String(item.openfda.rxcui[0]) : "";
-          addCodedMedication(display, rxcui, ndcCode, "openfda");
+          var formatted = formatOpenFdaItem(item);
+          addCodedMedication(formatted.display, formatted.rxcui, formatted.ndcCode, "openfda");
           document.getElementById("manual-ndc-input").value = "";
           stopMedScanner();
         })
