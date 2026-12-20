@@ -2057,8 +2057,8 @@
         if (!HIGH_ALERT_KEYWORDS.some(function (kw) { return label.toLowerCase().indexOf(kw) !== -1; })) return;
         if (currentRecordState.medVerification[med.id || ("med-" + idx)] === "stopped") stoppedHighAlert.push(label); else activeHighAlert.push(label);
       });
-      if (activeHighAlert.length > 0) flags.push("High-alert medication on file: " + activeHighAlert.join(", "));
-      if (stoppedHighAlert.length > 0) flags.push("Patient reported STOPPING high-alert med: " + stoppedHighAlert.join(", "));
+      if (activeHighAlert.length > 0) flags.push("Medication to review at triage: " + activeHighAlert.join(", "));
+      if (stoppedHighAlert.length > 0) flags.push("Patient reported STOPPING a medication flagged for review: " + stoppedHighAlert.join(", "));
 
       var recentEd = (currentRecordState.encounters || []).filter(function (enc) { var s = classifyEncounterSetting(enc); return s && s.isEd && getEncounterTimestamp(enc) >= (Date.now() - 14 * 86400000); });
       if (recentEd.length > 0) flags.push("Recent Emergency Dept visit within past 14 days (" + formatDate((recentEd[0].period && (recentEd[0].period.start || recentEd[0].period.end)) || "") + ")");
@@ -2247,6 +2247,7 @@
       if (!hasAny && negated.length === 0) {
         listEl.hidden = true;
         var box = document.createElement("div");
+        if (currentRecordState.loadFailed && currentRecordState.loadFailed.AllergyIntolerance) { btn.hidden = true; box.className = "unverified-box"; box.textContent = "Allergies could not be loaded. Please tell the triage nurse about any allergies."; statusBox.appendChild(box); renderTriageHighlights(); return; }
         if (currentRecordState.allergiesConfirmed) { cardEl.classList.add("card-confirmed-safe"); box.className = "pertinent-negative-box"; box.textContent = "Patient-Verified at Check-In: No Known Allergies (NKA)"; }
         else { box.className = "unverified-box"; box.textContent = "No allergies listed in this record — tap 'Confirm No Allergies' if accurate, or add one below."; }
         statusBox.appendChild(box); renderTriageHighlights(); return;
@@ -2301,6 +2302,7 @@
       if (active.length === 0 && pt.length === 0) {
         listEl.hidden = true; allBtn.hidden = true; noBtn.hidden = false;
         var box = document.createElement("div");
+        if (currentRecordState.loadFailed && currentRecordState.loadFailed.MedicationRequest) { noBtn.hidden = true; box.className = "unverified-box"; box.textContent = "Medications could not be loaded. Please tell the triage nurse about every medication you take, or add them below."; statusBox.appendChild(box); renderTriageHighlights(); return; }
         if (currentRecordState.noMedsConfirmed) { noBtn.classList.add("active-confirm"); noBtn.textContent = "\u2713 Confirmed at Check-In"; cardEl.classList.add("card-confirmed-safe"); box.className = "pertinent-negative-box"; box.textContent = "Patient-Verified at Check-In: No Active Medications"; }
         else { noBtn.classList.remove("active-confirm"); noBtn.textContent = "Confirm No Active Meds"; box.className = "unverified-box"; box.textContent = "No active medications documented — tap 'Confirm No Active Meds' if accurate, or add OTC/home meds below."; }
         statusBox.appendChild(box); renderTriageHighlights(); return;
@@ -2315,7 +2317,7 @@
         var medKey = med.id || ("med-" + idx), vs = currentRecordState.medVerification[medKey] || "", label = getConceptDisplay(med.medicationCodeableConcept, "Unnamed medication"), isHigh = HIGH_ALERT_KEYWORDS.some(function (kw) { return label.toLowerCase().indexOf(kw) !== -1; }), note = lookupContextNote(label, MED_NOTE_MAP);
         var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
         var ns = document.createElement("span"); ns.className = "item-main" + (vs === "stopped" ? " med-stopped-text" : ""); ns.textContent = label;
-        if (isHigh) appendBadgeToElement(ns, "High-alert med", "badge-warn");
+        if (isHigh) appendBadgeToElement(ns, "Review at triage", "badge-warn");
         if (vs === "taking") appendBadgeToElement(ns, "\u2713 Verified active", "badge-normal");
         else if (vs === "stopped") appendBadgeToElement(ns, "Reported stopped", "badge-high");
         var ms = document.createElement("span"); ms.className = "item-meta"; ms.textContent = med.authoredOn ? ("Started " + formatDate(med.authoredOn)) : "Active";
@@ -2350,6 +2352,7 @@
       if (active.length === 0) {
         listEl.hidden = true; btn.hidden = false;
         var box = document.createElement("div");
+        if (currentRecordState.loadFailed && currentRecordState.loadFailed.Condition) { btn.hidden = true; box.className = "unverified-box"; box.textContent = "Conditions could not be loaded. Please tell the triage nurse about your medical conditions."; statusBox.appendChild(box); return; }
         if (currentRecordState.noConditionsConfirmed) { btn.classList.add("active-confirm"); btn.textContent = "\u2713 Confirmed at Check-In"; cardEl.classList.add("card-confirmed-safe"); box.className = "pertinent-negative-box"; box.textContent = "Patient-Verified at Check-In: No Active Medical Conditions"; }
         else { btn.classList.remove("active-confirm"); btn.textContent = "Confirm No Active Conditions"; box.className = "unverified-box"; box.textContent = "No active conditions documented — tap 'Confirm No Active Conditions' if accurate."; }
         statusBox.appendChild(box); return;
@@ -2467,12 +2470,14 @@
     }
 
     function extractBundleResources(b, type) { return ((b && Array.isArray(b.entry)) ? b.entry : []).map(function (e) { return e && e.resource; }).filter(function (r) { return r && r.resourceType === type; }); }
-    function fetchResourceArray(client, q, type) { return client.request(q).then(function (b) { return extractBundleResources(b, type); }).catch(function () { return []; }); }
+    function markLoadFailed(type) { currentRecordState.loadFailed = currentRecordState.loadFailed || {}; currentRecordState.loadFailed[type] = true; }
+    function fetchResourceArray(client, q, type) { return client.request(q).then(function (b) { return extractBundleResources(b, type); }).catch(function () { markLoadFailed(type); return []; }); }
     function fetchWithFallback(client, pPath, dPath, type, errId, scope) {
       var eb = document.getElementById(errId); if (eb) eb.hidden = true;
       return client.patient.request(pPath).then(function (b) { return extractBundleResources(b, type); })
         .catch(function () { return client.request(dPath).then(function (b) { return extractBundleResources(b, type); }); })
         .catch(function (err) {
+          markLoadFailed(type);
           if (eb) {
             eb.textContent = (err && (err.status === 401 || err.status === 403)) ? (type + " permissions were not granted (" + err.status + "). Sign out and re-launch to authorize " + scope + ".") : ("Could not retrieve " + type + " records (" + (err && err.message ? err.message : "server error") + ").");
             eb.hidden = false;
@@ -2702,8 +2707,23 @@
         allRes = allRes.concat(encSlice);
       }
 
+      var emptyCoding = function (code) { return { coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: code }] }; };
+      var confirmedNone = { "Allergies and Intolerances": currentRecordState.allergiesConfirmed, "Medication Summary": currentRecordState.noMedsConfirmed, "Problem List": currentRecordState.noConditionsConfirmed };
+      sections.forEach(function (s) {
+        if (s.entry && s.entry.length > 0) return;
+        delete s.entry;
+        if (confirmedNone[s.title]) {
+          s.emptyReason = emptyCoding("nilknown");
+          s.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient confirmed none at check-in (" + nowIso + ").</div>" };
+        } else if (!s.text) {
+          s.emptyReason = emptyCoding("unavailable");
+          s.text = { status: "generated", div: "<div xmlns=\"http://www.w3.org/1999/xhtml\">Nothing on file in the source record.</div>" };
+        }
+      });
       var comp = { resourceType: "Composition", id: "ips-composition-" + Date.now(), status: "final", type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] }, subject: { reference: pRef }, date: nowIso, author: [{ display: "Emergency & Urgent Care Summary SMART App" }], title: "International Patient Summary — " + formatPatientName(p), section: sections };
-      var bundleEntries = [comp].concat(p ? [p] : [], allRes);
+      var pShare = p ? JSON.parse(JSON.stringify(p)) : null;
+      if (pShare) delete pShare.identifier;
+      var bundleEntries = [comp].concat(pShare ? [pShare] : [], allRes);
       return { resourceType: "Bundle", id: "ips-bundle-" + Date.now(), type: "document", timestamp: nowIso, entry: bundleEntries.map(function (r) { return { fullUrl: "urn:uuid:" + (r.id || Math.random().toString(36).slice(2)), resource: r }; }) };
     }
 
@@ -2721,11 +2741,11 @@
       document.getElementById("ips-json-preview").textContent = JSON.stringify(ipsBundle, null, 2);
       var rawKey = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12)), keyB64 = toBase64Url(rawKey), pt = new TextEncoder().encode(JSON.stringify(ipsBundle));
 
+      var hdr = toBase64Url(new TextEncoder().encode(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })));
       crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["encrypt"])
-        .then(function (k) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(hdr) }, k, pt)
+        .then(function (k) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(hdr) }, k, pt); })
         .then(function (cb) {
           var bytes = new Uint8Array(cb), body = bytes.slice(0, bytes.length - 16), tag = bytes.slice(bytes.length - 16);
-          var hdr = toBase64Url(new TextEncoder().encode(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })));
           var jwe = hdr + ".." + toBase64Url(iv) + "." + toBase64Url(body) + "." + toBase64Url(tag);
           return fetch(SHL_DEMO_SERVER, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: "", exp: Math.floor(Date.now() / 1000) + 86400 }) })
             .then(function (r) { if (!r.ok) throw new Error("SHLink server returned HTTP " + r.status); return r.json(); })
