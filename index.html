@@ -1486,9 +1486,12 @@
       var panel = document.getElementById("med-scanner-panel"), statusEl = document.getElementById("med-scanner-status");
       if (!panel.hidden) { stopMedScanner(); return; }
       panel.hidden = false;
-      statusEl.textContent = "Starting camera... point at the barcode on your OTC box or pill bottle.";
+      statusEl.textContent = "Starting camera...";
 
-      function handleDecodedBarcode(decodedText) {
+      var decodeAttempts = 0;
+      var lastErr = "";
+
+      function onScanSuccess(decodedText) {
         if (!isScanningMed) return;
         isScanningMed = false;
         if (html5QrScanner) {
@@ -1498,72 +1501,128 @@
         lookupOpenFdaBarcode(decodedText);
       }
 
-      if (typeof Html5Qrcode !== "function") {
-        statusEl.textContent = "Camera scanner library unavailable — enter the NDC/UPC digits below to look it up.";
+      function onScanFailure(errMsg) {
+        decodeAttempts += 1;
+        lastErr = String(errMsg || "");
+        if (isScanningMed && decodeAttempts % 30 === 0) {
+          statusEl.textContent = "Scanning (" + decodeAttempts + " frames checked) — hold 1D barcode steady with white margins.";
+        }
+      }
+
+      // Fast path: native browser BarcodeDetector directly on a <video> loop (no html5-qrcode crop/frame overhead)
+      if (typeof window.BarcodeDetector === "function" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        var readerEl = document.getElementById("med-scanner-reader");
+        readerEl.innerHTML = "";
+        var videoEl = document.createElement("video");
+        videoEl.setAttribute("playsinline", "");
+        videoEl.setAttribute("muted", "");
+        videoEl.muted = true;
+        videoEl.style.width = "100%";
+        videoEl.style.maxHeight = "260px";
+        videoEl.style.borderRadius = "6px";
+        videoEl.style.background = "#0f172a";
+        readerEl.appendChild(videoEl);
+
+        var formats = ["upc_a", "upc_e", "ean_13", "ean_8", "code_128", "code_39", "itf", "data_matrix", "qr_code"];
+        var detectorPromise;
+        try {
+          detectorPromise = BarcodeDetector.getSupportedFormats
+            ? BarcodeDetector.getSupportedFormats().then(function (supported) {
+                var usable = formats.filter(function (f) { return supported.indexOf(f) !== -1; });
+                return new BarcodeDetector({ formats: usable.length ? usable : supported });
+              })
+            : Promise.resolve(new BarcodeDetector({ formats: ["upc_a", "ean_13", "code_128", "qr_code"] }));
+        } catch (e) {
+          detectorPromise = Promise.resolve(null);
+        }
+
+        detectorPromise.then(function (detector) {
+          if (!detector) throw new Error("No BarcodeDetector");
+          return navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false
+          }).then(function (stream) {
+            videoEl.srcObject = stream;
+            html5QrScanner = {
+              stop: function () {
+                try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+                return Promise.resolve();
+              },
+              clear: function () { readerEl.innerHTML = ""; }
+            };
+            isScanningMed = true;
+            statusEl.textContent = "Fast scanner active — hold 1D barcode steady (or type NDC below).";
+            return videoEl.play().then(function () {
+              var busy = false;
+              function tick() {
+                if (!isScanningMed) return;
+                if (!busy && videoEl.readyState >= 2) {
+                  busy = true;
+                  decodeAttempts += 1;
+                  detector.detect(videoEl).then(function (barcodes) {
+                    busy = false;
+                    if (!isScanningMed) return;
+                    if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                      onScanSuccess(barcodes[0].rawValue);
+                      return;
+                    }
+                    if (decodeAttempts % 45 === 0) {
+                      statusEl.textContent = "Scanning (" + decodeAttempts + " frames) — try tilting slightly to cut glare.";
+                    }
+                    requestAnimationFrame(tick);
+                  }).catch(function () {
+                    busy = false;
+                    if (isScanningMed) requestAnimationFrame(tick);
+                  });
+                } else {
+                  requestAnimationFrame(tick);
+                }
+              }
+              requestAnimationFrame(tick);
+            });
+          });
+        }).catch(function () {
+          // Fallback to Html5Qrcode if native BarcodeDetector isn't usable
+          startHtml5QrFallback();
+        });
         return;
       }
 
-      try {
-        // Use native BarcodeDetector when available (Chrome/Edge) for much faster 1D barcode reading
-        html5QrScanner = new Html5Qrcode("med-scanner-reader", {
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-          verbose: false
-        });
-        var formats = (typeof Html5QrcodeSupportedFormats !== "undefined")
-          ? [
-              Html5QrcodeSupportedFormats.UPC_A,
-              Html5QrcodeSupportedFormats.UPC_E,
-              Html5QrcodeSupportedFormats.EAN_13,
-              Html5QrcodeSupportedFormats.EAN_8,
-              Html5QrcodeSupportedFormats.CODE_128,
-              Html5QrcodeSupportedFormats.CODE_39,
-              Html5QrcodeSupportedFormats.ITF,
-              Html5QrcodeSupportedFormats.DATA_MATRIX
-            ]
-          : undefined;
+      startHtml5QrFallback();
 
-        var config = {
-          fps: 15,
-          qrbox: function (viewfinderWidth, viewfinderHeight) {
-            return {
-              width: Math.max(220, Math.floor(viewfinderWidth * 0.85)),
-              height: Math.max(110, Math.floor(viewfinderHeight * 0.45))
-            };
-          },
-          aspectRatio: 1.777778,
-          formatsToSupport: formats,
-          videoConstraints: {
-            facingMode: "environment",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            focusMode: "continuous"
-          }
-        };
-
-        html5QrScanner.start(
-          { facingMode: "environment" },
-          config,
-          handleDecodedBarcode,
-          function () {}
-        ).then(function () {
-          isScanningMed = true;
-          statusEl.textContent = "Camera active — hold barcode 6–8 inches away with steady light (or type NDC below).";
-        }).catch(function () {
-          // Fallback without strict videoConstraints if device camera rejects 720p/focus constraints
+      function startHtml5QrFallback() {
+        if (typeof Html5Qrcode !== "function") {
+          statusEl.textContent = "Camera scanner library unavailable — enter NDC/UPC below.";
+          return;
+        }
+        try {
+          html5QrScanner = new Html5Qrcode("med-scanner-reader", { verbose: false });
+          var formats = (typeof Html5QrcodeSupportedFormats !== "undefined")
+            ? [
+                Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E,
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.ITF,
+                Html5QrcodeSupportedFormats.DATA_MATRIX
+              ]
+            : undefined;
           html5QrScanner.start(
             { facingMode: "environment" },
-            { fps: 12, formatsToSupport: formats },
-            handleDecodedBarcode,
-            function () {}
+            { fps: 20, formatsToSupport: formats, disableFlip: false },
+            onScanSuccess,
+            onScanFailure
           ).then(function () {
             isScanningMed = true;
-            statusEl.textContent = "Camera active — hold barcode steady inside the box.";
+            statusEl.textContent = "Camera active — hold 1D barcode steady inside view.";
           }).catch(function () {
-            statusEl.textContent = "Camera unavailable or permission denied — you can type the NDC/UPC digits below instead.";
+            statusEl.textContent = "Camera unavailable or denied — enter NDC/UPC below.";
           });
-        });
-      } catch (e) {
-        statusEl.textContent = "Camera could not start — enter NDC/UPC digits below instead.";
+        } catch (e) {
+          statusEl.textContent = "Camera could not start — enter NDC/UPC below.";
+        }
       }
     });
 
