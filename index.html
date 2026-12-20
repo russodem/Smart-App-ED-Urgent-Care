@@ -1482,6 +1482,14 @@
         });
     }
 
+    var zxingReaderModPromise = null;
+    function loadZxingWasmReader() {
+      if (zxingReaderModPromise) return zxingReaderModPromise;
+      zxingReaderModPromise = import("https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/es/reader/index.js")
+        .catch(function () { return null; });
+      return zxingReaderModPromise;
+    }
+
     document.getElementById("scan-med-btn").addEventListener("click", function () {
       var panel = document.getElementById("med-scanner-panel"), statusEl = document.getElementById("med-scanner-status");
       if (!panel.hidden) { stopMedScanner(); return; }
@@ -1489,7 +1497,9 @@
       statusEl.textContent = "Starting camera...";
 
       var decodeAttempts = 0;
-      var lastErr = "";
+      var scanStartTime = Date.now();
+      var wasmBusy = false;
+      var wasmActive = false;
 
       function onScanSuccess(decodedText) {
         if (!isScanningMed) return;
@@ -1501,18 +1511,56 @@
         lookupOpenFdaBarcode(decodedText);
       }
 
-      function onScanFailure(errMsg) {
+      function onScanFailure() {
         decodeAttempts += 1;
-        lastErr = String(errMsg || "");
         if (isScanningMed && decodeAttempts % 30 === 0) {
           statusEl.textContent = "Scanning (" + decodeAttempts + " frames checked) — hold 1D barcode steady with white margins.";
         }
       }
 
-      // Fast path: native browser BarcodeDetector directly on a <video> loop (no html5-qrcode crop/frame overhead)
-      if (typeof window.BarcodeDetector === "function" && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      function runWasmStripDecode(videoEl, cropCanvas, cropCtx) {
+        if (wasmBusy || !isScanningMed || videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight) return;
+        wasmBusy = true;
+        loadZxingWasmReader().then(function (mod) {
+          if (!mod || typeof mod.readBarcodesFromImageData !== "function" || !isScanningMed) {
+            wasmBusy = false;
+            return;
+          }
+          var vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+          var cropW = vw;
+          var cropH = Math.max(120, Math.floor(vh * 0.45));
+          var cropY = Math.floor((vh - cropH) / 2);
+          if (cropCanvas.width !== cropW || cropCanvas.height !== cropH) {
+            cropCanvas.width = cropW;
+            cropCanvas.height = cropH;
+          }
+          cropCtx.drawImage(videoEl, 0, cropY, cropW, cropH, 0, 0, cropW, cropH);
+          var imgData = cropCtx.getImageData(0, 0, cropW, cropH);
+          return mod.readBarcodesFromImageData(imgData, {
+            tryHarder: true,
+            formats: ["UPC-A", "UPC-E", "EAN-13", "EAN-8", "Code128", "Code39", "ITF", "DataMatrix"]
+          }).then(function (results) {
+            wasmBusy = false;
+            if (!isScanningMed) return;
+            if (Array.isArray(results) && results.length > 0 && results[0].text) {
+              onScanSuccess(results[0].text);
+            }
+          }).catch(function () {
+            wasmBusy = false;
+          });
+        }).catch(function () {
+          wasmBusy = false;
+        });
+      }
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         var readerEl = document.getElementById("med-scanner-reader");
         readerEl.innerHTML = "";
+
+        var wrapper = document.createElement("div");
+        wrapper.style.position = "relative";
+        wrapper.style.width = "100%";
+
         var videoEl = document.createElement("video");
         videoEl.setAttribute("playsinline", "");
         videoEl.setAttribute("muted", "");
@@ -1521,68 +1569,109 @@
         videoEl.style.maxHeight = "260px";
         videoEl.style.borderRadius = "6px";
         videoEl.style.background = "#0f172a";
-        readerEl.appendChild(videoEl);
+        videoEl.style.display = "block";
 
-        var formats = ["upc_a", "upc_e", "ean_13", "ean_8", "code_128", "code_39", "itf", "data_matrix", "qr_code"];
-        var detectorPromise;
-        try {
-          detectorPromise = BarcodeDetector.getSupportedFormats
-            ? BarcodeDetector.getSupportedFormats().then(function (supported) {
-                var usable = formats.filter(function (f) { return supported.indexOf(f) !== -1; });
-                return new BarcodeDetector({ formats: usable.length ? usable : supported });
-              })
-            : Promise.resolve(new BarcodeDetector({ formats: ["upc_a", "ean_13", "code_128", "qr_code"] }));
-        } catch (e) {
-          detectorPromise = Promise.resolve(null);
+        // Visual horizontal guide matching the WASM strip crop
+        var guideEl = document.createElement("div");
+        guideEl.style.position = "absolute";
+        guideEl.style.left = "5%";
+        guideEl.style.right = "5%";
+        guideEl.style.top = "27.5%";
+        guideEl.style.height = "45%";
+        guideEl.style.border = "2px solid rgba(59, 130, 246, 0.85)";
+        guideEl.style.borderRadius = "6px";
+        guideEl.style.pointerEvents = "none";
+
+        wrapper.appendChild(videoEl);
+        wrapper.appendChild(guideEl);
+        readerEl.appendChild(wrapper);
+
+        var cropCanvas = document.createElement("canvas");
+        var cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
+
+        var hasNativeDetector = typeof window.BarcodeDetector === "function";
+        var nativeDetectorPromise = Promise.resolve(null);
+        if (hasNativeDetector) {
+          var formats = ["upc_a", "upc_e", "ean_13", "ean_8", "code_128", "code_39", "itf", "data_matrix", "qr_code"];
+          try {
+            nativeDetectorPromise = BarcodeDetector.getSupportedFormats
+              ? BarcodeDetector.getSupportedFormats().then(function (supported) {
+                  var usable = formats.filter(function (f) { return supported.indexOf(f) !== -1; });
+                  return new BarcodeDetector({ formats: usable.length ? usable : supported });
+                })
+              : Promise.resolve(new BarcodeDetector({ formats: ["upc_a", "ean_13", "code_128", "qr_code"] }));
+          } catch (e) {
+            nativeDetectorPromise = Promise.resolve(null);
+          }
         }
 
-        detectorPromise.then(function (detector) {
-          if (!detector) throw new Error("No BarcodeDetector");
-          return navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" } },
-            audio: false
-          }).then(function (stream) {
-            videoEl.srcObject = stream;
-            html5QrScanner = {
-              stop: function () {
-                try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-                return Promise.resolve();
-              },
-              clear: function () { readerEl.innerHTML = ""; }
-            };
-            isScanningMed = true;
-            statusEl.textContent = "Fast scanner active — hold 1D barcode steady (or type NDC below).";
+        // Warm up zxing-wasm in the background for desktop fallback
+        loadZxingWasmReader();
+
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        }).then(function (stream) {
+          videoEl.srcObject = stream;
+          html5QrScanner = {
+            stop: function () {
+              try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+              return Promise.resolve();
+            },
+            clear: function () { readerEl.innerHTML = ""; }
+          };
+          isScanningMed = true;
+          statusEl.textContent = hasNativeDetector
+            ? "Scanner active — native check first, WASM strip fallback engages automatically."
+            : "WASM scanner active — align 1D barcode inside the blue strip.";
+
+          return nativeDetectorPromise.then(function (detector) {
             return videoEl.play().then(function () {
-              var busy = false;
+              var nativeBusy = false;
+              var lastWasmRun = 0;
+
               function tick() {
                 if (!isScanningMed) return;
-                if (!busy && videoEl.readyState >= 2) {
-                  busy = true;
+                var elapsed = Date.now() - scanStartTime;
+
+                if (detector && !nativeBusy && videoEl.readyState >= 2) {
+                  nativeBusy = true;
                   decodeAttempts += 1;
                   detector.detect(videoEl).then(function (barcodes) {
-                    busy = false;
+                    nativeBusy = false;
                     if (!isScanningMed) return;
                     if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
                       onScanSuccess(barcodes[0].rawValue);
                       return;
                     }
-                    if (decodeAttempts % 45 === 0) {
-                      statusEl.textContent = "Scanning (" + decodeAttempts + " frames) — try tilting slightly to cut glare.";
+                    if (elapsed > 1500 && Date.now() - lastWasmRun > 450) {
+                      lastWasmRun = Date.now();
+                      if (!wasmActive) {
+                        wasmActive = true;
+                        statusEl.textContent = "Engaging WASM 1D fallback on horizontal strip...";
+                      }
+                      runWasmStripDecode(videoEl, cropCanvas, cropCtx);
+                    } else if (decodeAttempts % 45 === 0) {
+                      statusEl.textContent = "Scanning (" + decodeAttempts + " frames) — hold 1D strip steady inside the box.";
                     }
                     requestAnimationFrame(tick);
                   }).catch(function () {
-                    busy = false;
+                    nativeBusy = false;
                     if (isScanningMed) requestAnimationFrame(tick);
                   });
                 } else {
-                  requestAnimationFrame(tick);
+                  if ((!detector || elapsed > 1200) && Date.now() - lastWasmRun > 450) {
+                    lastWasmRun = Date.now();
+                    decodeAttempts += 1;
+                    runWasmStripDecode(videoEl, cropCanvas, cropCtx);
+                  }
+                  if (isScanningMed) requestAnimationFrame(tick);
                 }
               }
               requestAnimationFrame(tick);
             });
           });
         }).catch(function () {
-          // Fallback to Html5Qrcode if native BarcodeDetector isn't usable
           startHtml5QrFallback();
         });
         return;
