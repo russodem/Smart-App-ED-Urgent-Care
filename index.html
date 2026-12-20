@@ -2722,7 +2722,7 @@
       var rawKey = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12)), keyB64 = toBase64Url(rawKey), pt = new TextEncoder().encode(JSON.stringify(ipsBundle));
 
       crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["encrypt"])
-        .then(function (k) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, k, pt); })
+        .then(function (k) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: new TextEncoder().encode(hdr) }, k, pt)
         .then(function (cb) {
           var bytes = new Uint8Array(cb), body = bytes.slice(0, bytes.length - 16), tag = bytes.slice(bytes.length - 16);
           var hdr = toBase64Url(new TextEncoder().encode(JSON.stringify({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })));
