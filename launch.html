@@ -8,7 +8,8 @@
 </head>
 <body>
   <main>
-    <h1>Starting patient sign-in…</h1>
+    <h1>Emergency &amp; Urgent Care Health Summary</h1>
+<p>Starting patient sign-in…</p>
     <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
     <p id="error"></p>
   </main>
@@ -32,7 +33,7 @@
     
     FHIR.oauth2.authorize({
     
-      clientId: "my_web_app",
+      clientId: "ed-urgent-care-summary",
   
       scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read patient/Encounter.read patient/FamilyMemberHistory.read",
     
