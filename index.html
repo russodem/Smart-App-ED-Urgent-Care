@@ -1487,30 +1487,80 @@
       if (!panel.hidden) { stopMedScanner(); return; }
       panel.hidden = false;
       statusEl.textContent = "Starting camera... point at the barcode on your OTC box or pill bottle.";
+
+      function handleDecodedBarcode(decodedText) {
+        if (!isScanningMed) return;
+        isScanningMed = false;
+        if (html5QrScanner) {
+          html5QrScanner.stop().then(function () { try { html5QrScanner.clear(); } catch (e) {} }).catch(function () {});
+        }
+        statusEl.textContent = "Read barcode: " + decodedText + " — looking up in OpenFDA...";
+        lookupOpenFdaBarcode(decodedText);
+      }
+
       if (typeof Html5Qrcode !== "function") {
         statusEl.textContent = "Camera scanner library unavailable — enter the NDC/UPC digits below to look it up.";
         return;
       }
+
       try {
-        html5QrScanner = new Html5Qrcode("med-scanner-reader");
+        // Use native BarcodeDetector when available (Chrome/Edge) for much faster 1D barcode reading
+        html5QrScanner = new Html5Qrcode("med-scanner-reader", {
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+          verbose: false
+        });
         var formats = (typeof Html5QrcodeSupportedFormats !== "undefined")
-          ? [Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.DATA_MATRIX]
+          ? [
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39,
+              Html5QrcodeSupportedFormats.ITF,
+              Html5QrcodeSupportedFormats.DATA_MATRIX
+            ]
           : undefined;
+
+        var config = {
+          fps: 15,
+          qrbox: function (viewfinderWidth, viewfinderHeight) {
+            return {
+              width: Math.max(220, Math.floor(viewfinderWidth * 0.85)),
+              height: Math.max(110, Math.floor(viewfinderHeight * 0.45))
+            };
+          },
+          aspectRatio: 1.777778,
+          formatsToSupport: formats,
+          videoConstraints: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            focusMode: "continuous"
+          }
+        };
+
         html5QrScanner.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 250, height: 110 }, formatsToSupport: formats },
-          function (decodedText) {
-            if (!isScanningMed) return;
-            isScanningMed = false;
-            html5QrScanner.stop().then(function () { try { html5QrScanner.clear(); } catch (e) {} }).catch(function () {});
-            lookupOpenFdaBarcode(decodedText);
-          },
+          config,
+          handleDecodedBarcode,
           function () {}
         ).then(function () {
           isScanningMed = true;
-          statusEl.textContent = "Camera active — hold barcode steady inside the box.";
+          statusEl.textContent = "Camera active — hold barcode 6–8 inches away with steady light (or type NDC below).";
         }).catch(function () {
-          statusEl.textContent = "Camera unavailable or permission denied — you can type the NDC/UPC digits below instead.";
+          // Fallback without strict videoConstraints if device camera rejects 720p/focus constraints
+          html5QrScanner.start(
+            { facingMode: "environment" },
+            { fps: 12, formatsToSupport: formats },
+            handleDecodedBarcode,
+            function () {}
+          ).then(function () {
+            isScanningMed = true;
+            statusEl.textContent = "Camera active — hold barcode steady inside the box.";
+          }).catch(function () {
+            statusEl.textContent = "Camera unavailable or permission denied — you can type the NDC/UPC digits below instead.";
+          });
         });
       } catch (e) {
         statusEl.textContent = "Camera could not start — enter NDC/UPC digits below instead.";
