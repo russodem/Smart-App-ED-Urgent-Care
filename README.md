@@ -96,10 +96,15 @@ A patient-facing SMART on FHIR R4 web app that helps Emergency Department and Ur
 ## Requirement 5: Responsible development
 
 - **Synthetic data:** The app connects exclusively to the SMART Health IT R4 sandbox, which contains synthetic patient data only. **Do not enter real Protected Health Information (PHI).**
-- **Secret protection:** This repository contains no passwords, API keys, client secrets, or tokens. The app is a public OAuth2 client protected by PKCE. The access token is held only in the browser tab's `sessionStorage` (managed by `fhirclient.js`), is never written to `localStorage` or the repository, and is wiped immediately when the user clicks **Sign out**. Sensitive patient identifiers (SSN, Driver's License, Passport) are masked by default in the UI. The SMART Health Link's 256-bit AES-GCM decryption key is generated in the browser and placed in the URL fragment (`#shlink:/…`), which browsers do not transmit to web servers. Local Print/PDF export is intentionally omitted so unencrypted copies of PHI are not left on devices or paper. The optional **Find Nearby** pharmacy lookup (OpenStreetMap Overpass API, 15-mile radius), **RxTerms** medication autocomplete and **Drug Ingredients** allergy lookup (NLM Clinical Tables API), and **Barcode Scanner** (OpenFDA NDC API) all query public, keyless APIs only when actively used by the patient, and **Voice Dictation** uses the browser's native Web Speech API.
+- **Secret protection:**
+  - **No stored secrets:** This repository contains no passwords, API keys, client secrets, or tokens. The app operates as a public OAuth 2.0 client protected by PKCE.
+  - **Ephemeral session storage:** Access tokens stay in `sessionStorage` (managed by `fhirclient.js`), are never written to `localStorage` or the repo, and are cleared on **Sign out**.
+  - **Data minimization & masking:** Sensitive identifiers (SSN, Driver's License, Passport) are masked by default, local Print/PDF export is omitted to avoid leaving unencrypted copies behind, and the SMART Health Link's 256-bit AES-GCM key stays in the `#shlink:/…` URL fragment rather than being sent to web servers.
+  - **External lookups & runtime dependencies:** Optional **Find Nearby** pharmacy search (OpenStreetMap Overpass API, 15-mile radius), **RxTerms** / **Drug Ingredients** autocomplete (NLM Clinical Tables), and **Barcode Scanner** (OpenFDA NDC lookup plus a live `zxing-wasm` WebAssembly fallback loaded from jsDelivr CDN) run on demand; **Voice Dictation** uses the browser's native Web Speech API.
 - **Limitations:**
   - Read-only against the FHIR server (patient-entered check-in updates are packaged into the SMART Health Link IPS bundle rather than written back to the EHR).
   - Uses the public SHL demonstration server (`api.vaxx.link`) without a passcode; a production deployment would host encrypted payloads on a HIPAA-compliant server with optional passcode protection and configurable expiration.
+  - Desktop barcode scanning: Fixed-focus laptop webcams and glare can make thin 1D strips harder to read than mobile rear cameras; the scanner automatically falls back to zxing-wasm on a cropped horizontal strip and keeps manual NDC/UPC entry directly beneath the preview.
   - Plain-language medication/condition notes cover common high-frequency items and are not an exhaustive drug reference.
 
 ---
@@ -168,7 +173,7 @@ sequenceDiagram
     App->>App: Build SHL payload { url, key, v: 1, label } (key stays in # fragment)
     App-->>Patient: Viewer link, scannable QR code & IPS JSON preview
     Patient->>App: Click Sign out (wipes sessionStorage)
-```
+*Client-side barcode decoding (`BarcodeDetector` / `zxing-wasm` fallback) and OpenFDA NDC lookup run locally during check-in before IPS bundle assembly.*
 
 ## Publishing your own copy
 
