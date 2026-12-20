@@ -1,3 +1,5 @@
+Launch
+ · HTML
 <!doctype html>
 <html lang="en">
 <head>
@@ -9,7 +11,7 @@
 <body>
   <main>
     <h1>Emergency &amp; Urgent Care Health Summary</h1>
-<p>Starting patient sign-in…</p>
+    <p>Starting patient sign-in…</p>
     <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
     <p id="error"></p>
   </main>
@@ -17,7 +19,6 @@
     try {
       sessionStorage.clear();
     } catch (e) {}
-
   
     var launchOptions = [
       3, "", "", "AUTO",
@@ -25,11 +26,9 @@
       "", "", "", "", "", "", "",
       0, 1, ""
     ];
-
     var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
       + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
       + "/fhir";
-
     
     FHIR.oauth2.authorize({
     
@@ -37,6 +36,7 @@
   
       scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read patient/Encounter.read patient/FamilyMemberHistory.read",
     
+      pkceMode: "required",
       redirectUri: "index.html",
       iss: sandboxIss
     }).catch(function (error) {
