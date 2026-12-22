@@ -2057,8 +2057,8 @@
         if (!HIGH_ALERT_KEYWORDS.some(function (kw) { return label.toLowerCase().indexOf(kw) !== -1; })) return;
         if (currentRecordState.medVerification[med.id || ("med-" + idx)] === "stopped") stoppedHighAlert.push(label); else activeHighAlert.push(label);
       });
-      if (activeHighAlert.length > 0) flags.push("Medication to review at triage: " + activeHighAlert.join(", "));
-      if (stoppedHighAlert.length > 0) flags.push("Patient reported STOPPING a medication flagged for review: " + stoppedHighAlert.join(", "));
+      if (activeHighAlert.length > 0) flags.push("High-alert medication on file: " + activeHighAlert.join(", "));
+      if (stoppedHighAlert.length > 0) flags.push("Patient reported STOPPING high-alert med: " + stoppedHighAlert.join(", "));
 
       var recentEd = (currentRecordState.encounters || []).filter(function (enc) { var s = classifyEncounterSetting(enc); return s && s.isEd && getEncounterTimestamp(enc) >= (Date.now() - 14 * 86400000); });
       if (recentEd.length > 0) flags.push("Recent Emergency Dept visit within past 14 days (" + formatDate((recentEd[0].period && (recentEd[0].period.start || recentEd[0].period.end)) || "") + ")");
@@ -2202,6 +2202,7 @@
       nonVitals.forEach(function (o) { var k = getConceptDisplay(o.code, "Diagnostic Result").toLowerCase(); if (!seen[k]) { seen[k] = true; latest.push(o); } });
       var cutoff = getTwoYearsAgoCutoff(), recent = [], older = [];
       latest.forEach(function (o) { var ts = getObservationTimestamp(o); if (ts > 0 && ts < cutoff) older.push(o); else recent.push(o); });
+      emptyEl.textContent = (currentRecordState.loadFailed && currentRecordState.loadFailed.Laboratory) ? "Lab results could not be loaded. Please tell the triage nurse about any recent tests." : "No laboratory or diagnostic results recorded in the past 2 years.";
       emptyEl.hidden = recent.length > 0; tableEl.hidden = recent.length === 0;
       recent.slice(0, 25).forEach(function (o) { tbodyEl.appendChild(buildLabTableRow(o)); });
       oDrawer.hidden = older.length === 0;
@@ -2317,6 +2318,7 @@
         var medKey = med.id || ("med-" + idx), vs = currentRecordState.medVerification[medKey] || "", label = getConceptDisplay(med.medicationCodeableConcept, "Unnamed medication"), isHigh = HIGH_ALERT_KEYWORDS.some(function (kw) { return label.toLowerCase().indexOf(kw) !== -1; }), note = lookupContextNote(label, MED_NOTE_MAP);
         var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
         var ns = document.createElement("span"); ns.className = "item-main" + (vs === "stopped" ? " med-stopped-text" : ""); ns.textContent = label;
+        if (isHigh) appendBadgeToElement(ns, "High-alert med", "badge-warn");
         if (vs === "taking") appendBadgeToElement(ns, "\u2713 Verified active", "badge-normal");
         else if (vs === "stopped") appendBadgeToElement(ns, "Reported stopped", "badge-high");
         var ms = document.createElement("span"); ms.className = "item-meta"; ms.textContent = med.authoredOn ? ("Started " + formatDate(med.authoredOn)) : "Active";
@@ -2462,6 +2464,7 @@
       var sorted = (imms || []).slice().sort(function (a, b) { return getImmunizationTimestamp(b) - getImmunizationTimestamp(a); });
       var cutoff = getTwoYearsAgoCutoff(), recent = [], older = [];
       sorted.forEach(function (i) { var ts = getImmunizationTimestamp(i); if (ts > 0 && ts < cutoff) older.push(i); else recent.push(i); });
+      emptyEl.textContent = (currentRecordState.loadFailed && currentRecordState.loadFailed.Immunization) ? "Immunizations could not be loaded. Please tell the triage nurse about your vaccines." : "No immunizations recorded in the past 2 years.";
       emptyEl.hidden = recent.length > 0; listEl.hidden = recent.length === 0;
       recent.forEach(function (i) { listEl.appendChild(buildImmunizationListItem(i)); });
       oDrawer.hidden = older.length === 0;
@@ -2499,7 +2502,7 @@
         client.request("Observation?patient=" + id + "&category=laboratory&_sort=-date&_count=100").then(function (b) {
           currentRecordState.labObservations = extractBundleResources(b, "Observation");
           renderAllRecentLabs(currentRecordState.labObservations);
-        }).catch(function () {}),
+        }).catch(function () { markLoadFailed("Laboratory"); renderAllRecentLabs([]); }),
         fetchWithFallback(client, "Observation?category=social-history&_sort=-date&_count=50", "Observation?patient=" + id + "&category=social-history&_sort=-date&_count=50", "Observation", "social-history-error", "Observation.read").then(function (l) {
           currentRecordState.socialHistory = l;
           renderSocialHistory(l);
