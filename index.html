@@ -2318,7 +2318,6 @@
         var medKey = med.id || ("med-" + idx), vs = currentRecordState.medVerification[medKey] || "", label = getConceptDisplay(med.medicationCodeableConcept, "Unnamed medication"), isHigh = HIGH_ALERT_KEYWORDS.some(function (kw) { return label.toLowerCase().indexOf(kw) !== -1; }), note = lookupContextNote(label, MED_NOTE_MAP);
         var li = document.createElement("li"), top = document.createElement("div"); top.className = "item-top-row";
         var ns = document.createElement("span"); ns.className = "item-main" + (vs === "stopped" ? " med-stopped-text" : ""); ns.textContent = label;
-        if (isHigh) appendBadgeToElement(ns, "High-alert med", "badge-warn");
         if (vs === "taking") appendBadgeToElement(ns, "\u2713 Verified active", "badge-normal");
         else if (vs === "stopped") appendBadgeToElement(ns, "Reported stopped", "badge-high");
         var ms = document.createElement("span"); ms.className = "item-meta"; ms.textContent = med.authoredOn ? ("Started " + formatDate(med.authoredOn)) : "Active";
